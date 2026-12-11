@@ -149,6 +149,7 @@
     <ClCompile Include="src\cpp\component\model_x_component.cpp" />
     <ClCompile Include="src\cpp\component\polygon_2d_component.cpp" />
     <ClCompile Include="src\cpp\component\polygon_3d_component.cpp" />
+    <ClCompile Include="src\cpp\component\rigidbody_component.cpp" />
     <ClCompile Include="src\cpp\component\transform_component.cpp" />
     <ClCompile Include="src\cpp\core\appmain.cpp" />
     <ClCompile Include="src\cpp\core\camera.cpp" />
@@ -182,6 +183,7 @@
     <ClInclude Include="src\h\component\model_x_component.h" />
     <ClInclude Include="src\h\component\polygon_2d_component.h" />
     <ClInclude Include="src\h\component\polygon_3d_component.h" />
+    <ClInclude Include="src\h\component\rigidbody_component.h" />
     <ClInclude Include="src\h\component\transform_component.h" />
     <ClInclude Include="src\h\core\appmain.h" />
     <ClInclude Include="src\h\core\camera.h" />

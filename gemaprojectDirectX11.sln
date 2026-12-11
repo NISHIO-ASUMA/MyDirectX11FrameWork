@@ -5,6 +5,8 @@ VisualStudioVersion = 17.13.35931.197 d17.13
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "gemaprojectDirectX11", "gemaprojectDirectX11.vcxproj", "{6A708A2C-DA09-4ECA-A023-EC79E1E11531}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Jolt", "JoltLib\Jolt.vcxproj", "{6C59490F-D280-4EE2-A3AB-7BB66A2F6C2E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -21,6 +23,12 @@ Global
 		{6A708A2C-DA09-4ECA-A023-EC79E1E11531}.Release|x64.Build.0 = Release|x64
 		{6A708A2C-DA09-4ECA-A023-EC79E1E11531}.Release|x86.ActiveCfg = Release|Win32
 		{6A708A2C-DA09-4ECA-A023-EC79E1E11531}.Release|x86.Build.0 = Release|Win32
+		{6C59490F-D280-4EE2-A3AB-7BB66A2F6C2E}.Debug|x64.ActiveCfg = Debug|x64
+		{6C59490F-D280-4EE2-A3AB-7BB66A2F6C2E}.Debug|x64.Build.0 = Debug|x64
+		{6C59490F-D280-4EE2-A3AB-7BB66A2F6C2E}.Debug|x86.ActiveCfg = Debug|x64
+		{6C59490F-D280-4EE2-A3AB-7BB66A2F6C2E}.Release|x64.ActiveCfg = Release|x64
+		{6C59490F-D280-4EE2-A3AB-7BB66A2F6C2E}.Release|x64.Build.0 = Release|x64
+		{6C59490F-D280-4EE2-A3AB-7BB66A2F6C2E}.Release|x86.ActiveCfg = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
