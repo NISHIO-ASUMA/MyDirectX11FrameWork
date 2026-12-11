@@ -1,0 +1,145 @@
+//=========================================================
+//
+// オブジェクト管理処理 [ object_manager.cpp ]
+// Author : Asuma Nishio
+//
+//=========================================================
+
+//*********************************************************
+// クラス定義ヘッダーファイル
+//*********************************************************
+#include "object/object_manager.h"
+
+//=========================================================
+// コンストラクタ
+//=========================================================
+CObjectManager::CObjectManager()
+{
+
+}
+//=========================================================
+// デストラクタ
+//=========================================================
+CObjectManager::~CObjectManager()
+{
+	Uninit();
+}
+//=========================================================
+// インスタンスの取得
+//=========================================================
+CObjectManager* CObjectManager::GetInstance(void)
+{
+	static CObjectManager Instance;
+	return &Instance;
+}
+//=========================================================
+// オブジェクトの生成
+//=========================================================
+CGameObject* CObjectManager::CreateObject(CGameObject::PRIORITY priority)
+{
+	// 範囲外の描画番号はNONEにする
+	if (priority < CGameObject::PRIORITY_NONE || priority >= CGameObject::PRIORITY_MAX)
+	{
+		priority = CGameObject::PRIORITY_NONE;
+	}
+
+	// 生成 
+	std::unique_ptr<CGameObject> pObject(new CGameObject(priority));
+	CGameObject* pResult = pObject.get();
+
+	// 描画番号のリストへ登録
+	m_ObjectList[priority].push_back(std::move(pObject));
+
+	return pResult;
+}
+//=========================================================
+// 終了処理
+//=========================================================
+void CObjectManager::Uninit(void)
+{
+	// 全オブジェクトの終了処理をしてからリストを空にする
+	for (auto& list : m_ObjectList)
+	{
+		for (auto& pObject : list)
+		{
+			if (pObject)
+			{
+				pObject->Uninit();
+			}
+		}
+
+		list.clear();
+	}
+}
+//=========================================================
+// 更新処理
+//=========================================================
+void CObjectManager::Update(void)
+{
+	// 更新前処理
+	for (auto& list : m_ObjectList)
+	{
+		for (auto& pObject : list)
+		{
+			if (pObject) pObject->PreUpdateComponent();
+		}
+	}
+
+	// 更新処理
+	for (auto& list : m_ObjectList)
+	{
+		for (auto& pObject : list)
+		{
+			if (pObject) pObject->UpdateComponent();
+		}
+	}
+
+	// 更新後処理
+	for (auto& list : m_ObjectList)
+	{
+		for (auto& pObject : list)
+		{
+			if (pObject) pObject->PostUpdateComponent();
+		}
+	}
+
+	// 死亡フラグが立ったオブジェクトを削除
+	RemoveDeathObject();
+}
+//=========================================================
+// 描画処理
+//=========================================================
+void CObjectManager::Draw(void)
+{
+	// 描画番号の小さい順に描画
+	for (auto& list : m_ObjectList)
+	{
+		for (auto& pObject : list)
+		{
+			if (pObject) pObject->DrawComponent();
+		}
+	}
+}
+//=========================================================
+// 死亡フラグが立ったオブジェクトの削除
+//=========================================================
+void CObjectManager::RemoveDeathObject(void)
+{
+	for (auto& list : m_ObjectList)
+	{
+		for (auto itr = list.begin(); itr != list.end(); )
+		{
+			if (*itr == nullptr || (*itr)->IsDeath())
+			{
+				// 終了処理をしてからリストから外す
+				if (*itr) (*itr)->Uninit();
+
+				itr = list.erase(itr);
+			}
+			else
+			{
+				++itr;
+			}
+		}
+	}
+}

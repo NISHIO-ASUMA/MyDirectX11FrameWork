@@ -1,0 +1,144 @@
+//=========================================================
+//
+// レンダリング処理 [ renderer.h ]
+// Author : Asuma Nishio
+//
+//=========================================================
+
+//*********************************************************
+// インクルードガード
+//*********************************************************
+#pragma once
+
+//*********************************************************
+// 前方宣言
+//*********************************************************
+class CShader;
+
+//*********************************************************
+// 基本レンダラークラスを定義(継承はしない)
+//*********************************************************
+class CRenderer final
+{
+public:
+
+	//*************************
+	// ブレンドの種類
+	//*************************
+	enum BLEND
+	{
+		BLEND_NONE = 0,	// 無し ( 不透明 )
+		BLEND_ALPHA,	// 半透明
+		BLEND_ADD,		// 加算合成
+		BLEND_SUB,		// 減算合成
+		BLEND_MAX
+	};
+
+	//*************************
+	// 深度ステンシルの種類
+	//*************************
+	enum DEPTH
+	{
+		DEPTH_ENABLE = 0,	// 深度テスト有り・書き込み有り
+		DEPTH_NOWRITE,		// 深度テスト有り・書き込み無し ( エフェクト等 )
+		DEPTH_DISABLE,		// 深度テスト無し ( 2D / UI )
+		DEPTH_MAX
+	};
+
+	//*************************
+	// ラスタライザーの種類
+	//*************************
+	enum RASTERIZER
+	{
+		RASTER_CULL_BACK = 0,	// 裏面を描かない
+		RASTER_CULL_NONE,		// 両面描く
+		RASTER_WIREFRAME,		// ワイヤーフレーム
+		RASTER_MAX
+	};
+
+	//*************************
+	// サンプラーの種類
+	//*************************
+	enum SAMPLER
+	{
+		SAMPLER_LINEAR_WRAP = 0,	// 線形補間・繰り返し
+		SAMPLER_LINEAR_CLAMP,		// 線形補間・端を引き延ばし
+		SAMPLER_POINT_WRAP,			// 補間無し・繰り返し ( ドット絵等 )
+		SAMPLER_MAX
+	};
+
+	CRenderer();
+	~CRenderer();
+
+	// コピーコンストラクタ
+	CRenderer(const CRenderer&) = delete;
+	CRenderer& operator=(const CRenderer&) = delete;
+
+	HRESULT Init(HWND hWnd, BOOL bWindow);
+	void Uninit(void);
+	void Update(void);
+	void Draw(void);
+
+	void BeginRender(void);		// 描画開始 ( 画面クリア )
+	void EndRender(void);		// 描画終了 ( 画面の入れ替え )
+
+	void SetBackBuffColor(const D3DXCOLOR& col) { m_BackBuffColor = col; }	// 画面クリア色の設定
+	void SetBlendState(BLEND blend);										// ブレンドの切り替え
+	void SetDepthState(DEPTH depth);										// 深度ステンシルの切り替え
+	void SetRasterizerState(RASTERIZER raster);								// ラスタライザーの切り替え
+	void SetSamplerState(SAMPLER sampler, UINT nSlot = 0);					// サンプラーの切り替え
+	void OnWireFrame(void);													// ワイヤーフレーム開始
+	void OffWireFrame(void);												// ワイヤーフレーム終了
+	void SetMaterial(const D3DXCOLOR& diffuse, const D3DXCOLOR& emissive = D3DXCOLOR(0.0f, 0.0f, 0.0f, 0.0f));	// マテリアルの設定
+	void ResetMaterial(void) { SetMaterial(COLOR_WHITE); }					// マテリアルを白に戻す
+
+	ID3D11Device* GetDevice(void) const { return m_pDevice.Get(); }				// デバイスの取得
+	ID3D11DeviceContext* GetDeviceContext(void) const { return m_pContext.Get(); }	// デバイスコンテキストの取得
+	IDXGISwapChain1* GetSwapChain(void) const { return m_pSwapChain.Get(); }		// スワップチェーンの取得
+	D3D_FEATURE_LEVEL GetFeatureLevel(void) const { return m_FeatureLevel; }		// 機能レベルの取得
+	CShader* GetShader3D(void) const { return m_pShader3D.get(); }					// 3D描画用シェーダーの取得
+	CShader* GetShader2D(void) const { return m_pShader2D.get(); }					// 2D描画用シェーダーの取得
+	ID3D11ShaderResourceView* GetWhiteTexture(void) const { return m_pWhiteTexture.Get(); }	// 白テクスチャの取得
+
+private:
+
+	HRESULT CreateDevice(void);
+	HRESULT CreateSwapChain(HWND hWnd);
+	HRESULT CreateRenderTarget(void);
+	HRESULT CreateDepthStencil(void);
+	HRESULT CreateBlendStates(void);
+	HRESULT CreateDepthStates(void);
+	HRESULT CreateRasterizerStates(void);
+	HRESULT CreateSamplerStates(void);
+	HRESULT CreateWhiteTexture(void);
+	HRESULT CreateMaterialBuffer(void);
+
+	//*************************
+	// マテリアルの定数バッファ ( b3 )
+	//*************************
+	struct MaterialBuffer
+	{
+		D3DXCOLOR Diffuse;	// 拡散色
+		D3DXCOLOR Emissive;	// 自己発光色
+	};
+
+private:
+	ComPtr<ID3D11Device> m_pDevice;				// DirectX11のデバイス
+	ComPtr<ID3D11DeviceContext> m_pContext;		// デバイスコンテキスト
+	ComPtr<IDXGISwapChain1> m_pSwapChain;		// スワップチェーン
+	ComPtr<ID3D11RenderTargetView> m_pRenderTargetView;		// レンダーターゲットビュー
+	ComPtr<ID3D11DepthStencilView> m_pDepthStencilView;		// 深度ステンシルビュー
+	D3D_FEATURE_LEVEL m_FeatureLevel;			// 実際に使われている機能レベル
+	D3D11_VIEWPORT m_Viewport;					// ビューポート
+	D3DXCOLOR m_BackBuffColor;					// 画面クリア色
+	std::unique_ptr<CShader> m_pShader3D;		// 3D描画用シェーダー
+	std::unique_ptr<CShader> m_pShader2D;		// 2D描画用シェーダー
+	std::array<ComPtr<ID3D11BlendState>, BLEND_MAX> m_pBlendState;				// ブレンドステート
+	std::array<ComPtr<ID3D11DepthStencilState>, DEPTH_MAX> m_pDepthState;		// 深度ステンシルステート
+	std::array<ComPtr<ID3D11RasterizerState>, RASTER_MAX> m_pRasterizerState;	// ラスタライザーステート
+	std::array<ComPtr<ID3D11SamplerState>, SAMPLER_MAX> m_pSamplerState;		// サンプラーステート
+	ComPtr<ID3D11ShaderResourceView> m_pWhiteTexture;	// 白テクスチャ ( テクスチャ無しの時に使う )
+	ComPtr<ID3D11Buffer> m_pMaterialBuffer;				// マテリアルの定数バッファ
+	RASTERIZER m_CurrentRaster;							// 現在のラスタライザー
+	bool m_isWireFrame;									// ワイヤーフレーム中か
+};

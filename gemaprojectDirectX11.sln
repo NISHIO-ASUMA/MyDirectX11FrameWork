@@ -1,0 +1,31 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.13.35931.197 d17.13
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "gemaprojectDirectX11", "gemaprojectDirectX11.vcxproj", "{6A708A2C-DA09-4ECA-A023-EC79E1E11531}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{6A708A2C-DA09-4ECA-A023-EC79E1E11531}.Debug|x64.ActiveCfg = Debug|x64
+		{6A708A2C-DA09-4ECA-A023-EC79E1E11531}.Debug|x64.Build.0 = Debug|x64
+		{6A708A2C-DA09-4ECA-A023-EC79E1E11531}.Debug|x86.ActiveCfg = Debug|Win32
+		{6A708A2C-DA09-4ECA-A023-EC79E1E11531}.Debug|x86.Build.0 = Debug|Win32
+		{6A708A2C-DA09-4ECA-A023-EC79E1E11531}.Release|x64.ActiveCfg = Release|x64
+		{6A708A2C-DA09-4ECA-A023-EC79E1E11531}.Release|x64.Build.0 = Release|x64
+		{6A708A2C-DA09-4ECA-A023-EC79E1E11531}.Release|x86.ActiveCfg = Release|Win32
+		{6A708A2C-DA09-4ECA-A023-EC79E1E11531}.Release|x86.Build.0 = Release|Win32
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {3EBA411D-E22F-424C-952F-453C7E33C739}
+	EndGlobalSection
+EndGlobal
