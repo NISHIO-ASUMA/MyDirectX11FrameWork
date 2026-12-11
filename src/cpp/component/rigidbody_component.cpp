@@ -9,3 +9,337 @@
 // クラス定義ヘッダーファイル
 //*********************************************************
 #include "component/rigidbody_component.h"
+
+//*********************************************************
+// インクルードファイル
+//*********************************************************
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include "core/manager.h"
+#include "physics/physics_world.h"
+#include "physics/physics_layer.h"
+#include "object/game_object.h"
+#include "component/transform_component.h"
+#include "physics/physics_debug_renderer.h"
+#include "component/model_x_component.h"
+#include "manager/model_manager.h"
+
+//*********************************************************
+// 定数名前空間宣言
+//*********************************************************
+namespace RIGIDBODYINFO
+{
+	constexpr float KinematicDeltaTime = 1.0f / 60.0f;	// 動かす物の移動にかける時間
+}
+
+//*********************************************************
+// このファイル内だけで使う処理
+//*********************************************************
+namespace
+{
+	// 物理世界の剛体操作を取得
+	JPH::BodyInterface* GetBodyInterface(void)
+	{
+		CPhysicsWorld* pWorld = CManager::GetInstance()->GetPhysicsWorld();
+		if (pWorld == nullptr || pWorld->GetPhysicsSystem() == nullptr) return nullptr;
+
+		return &pWorld->GetBodyInterface();
+	}
+
+	// 当たり判定の通知を取得
+	CCollisionObserver* GetCollisionObserver(void)
+	{
+		CPhysicsWorld* pWorld = CManager::GetInstance()->GetPhysicsWorld();
+		if (pWorld == nullptr) return nullptr;
+
+		return pWorld->GetCollisionObserver();
+	}
+
+	// 動き方を Jolt の種類に変換
+	JPH::EMotionType ToMotionType(CRigidBodyComponent::MOTION motion)
+	{
+		switch (motion)
+		{
+		case CRigidBodyComponent::MOTION_STATIC:	return JPH::EMotionType::Static;
+		case CRigidBodyComponent::MOTION_KINEMATIC:	return JPH::EMotionType::Kinematic;
+		case CRigidBodyComponent::MOTION_DYNAMIC:
+		default:									return JPH::EMotionType::Dynamic;
+		}
+	}
+}
+
+//=========================================================
+// コンストラクタ
+//=========================================================
+CRigidBodyComponent::CRigidBodyComponent(const Desc& desc) : CComponent(),
+m_desc(desc),
+m_bodyID(),
+m_pTransform(nullptr)
+{
+	// 空間情報の更新より先に物理の結果を反映する
+	SetPriority(PRIORITY_PRETRANSFORM);
+}
+//=========================================================
+// デストラクタ
+//=========================================================
+CRigidBodyComponent::~CRigidBodyComponent()
+{
+
+}
+//=========================================================
+// 初期化処理
+//=========================================================
+HRESULT CRigidBodyComponent::Init(void)
+{
+	// 空間情報が無いと位置が分からない
+	m_pTransform = GetOwner()->GetComponent<CTransformComponent>();
+	if (m_pTransform == nullptr) return E_FAIL;
+
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr) return E_FAIL;
+
+	// モデルの大きさに合わせる指定なら、ここで計算する
+	if (m_desc.shape.isFitModel)
+	{
+		CModelXComponent* pModel = nullptr;
+		if (!GetOwner()->TryGetComponent(pModel)) return E_FAIL;
+
+		const CModelManager::MODEL_DATA* pData = CManager::GetInstance()->GetModelManager()->GetData(pModel->GetModelIdx());
+		if (pData == nullptr) return E_FAIL;
+
+		m_desc.shape = ColliderShape::FromBounds(m_desc.shape.type, pData->VtxMin, pData->VtxMax, m_pTransform->GetParameter().scale);
+	}
+
+	// 形の生成
+	JPH::ShapeRefC pShape = m_desc.shape.CreateJoltShape();
+	if (pShape == nullptr) return E_FAIL;
+
+	// 剛体の設定
+	const JPH::ObjectLayer layer = (m_desc.motion == MOTION_STATIC) ? PhysicsLayer::NON_MOVING : PhysicsLayer::MOVING;
+
+	JPH::BodyCreationSettings settings(
+		pShape.GetPtr(),
+		JoltConverter::ToJoltPos(m_pTransform->GetPos()),
+		JoltConverter::ToJolt(m_pTransform->GetParameter().quaternion),
+		ToMotionType(m_desc.motion),
+		layer);
+
+	settings.mFriction = m_desc.fFriction;
+	settings.mRestitution = m_desc.fRestitution;
+	settings.mGravityFactor = m_desc.fGravityFactor;
+	settings.mIsSensor = m_desc.isTrigger;
+	settings.mAllowSleeping = m_desc.isAllowSleep;
+
+	// 当たった時に持ち主を辿れるようにしておく
+	settings.mUserData = reinterpret_cast<JPH::uint64>(GetOwner());
+
+	// 物理世界に追加
+	const bool isActivate = (m_desc.motion != MOTION_STATIC) && m_desc.isStartActive;
+	const JPH::EActivation activation = isActivate ? JPH::EActivation::Activate : JPH::EActivation::DontActivate;
+	m_bodyID = pBodyInterface->CreateAndAddBody(settings, activation);
+
+	if (m_bodyID.IsInvalid()) return E_FAIL;
+
+	// 当たり判定の通知先に登録
+	if (CCollisionObserver* pObserver = GetCollisionObserver())
+	{
+		pObserver->Register(m_bodyID, GetOwner());
+	}
+
+	return S_OK;
+}
+//=========================================================
+// 終了処理
+//=========================================================
+void CRigidBodyComponent::Uninit(void)
+{
+	if (m_bodyID.IsInvalid()) return;
+
+	// 通知先の解除
+	if (CCollisionObserver* pObserver = GetCollisionObserver())
+	{
+		pObserver->Unregister(m_bodyID);
+	}
+
+	// 物理世界から外して破棄
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface)
+	{
+		pBodyInterface->RemoveBody(m_bodyID);
+		pBodyInterface->DestroyBody(m_bodyID);
+	}
+
+	m_bodyID = JPH::BodyID();
+	m_pTransform = nullptr;
+}
+//=========================================================
+// 更新処理 ( 物理の結果 → 空間情報 )
+//=========================================================
+void CRigidBodyComponent::Update(void)
+{
+	// 物理で動く物だけ結果を受け取る
+	if (m_desc.motion != MOTION_DYNAMIC || m_bodyID.IsInvalid() || m_pTransform == nullptr) return;
+
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr) return;
+
+	JPH::RVec3 pos;
+	JPH::Quat rot;
+	pBodyInterface->GetPositionAndRotation(m_bodyID, pos, rot);
+
+	// 1フレーム前の位置は残したまま更新する
+	m_pTransform->SetPosition(JoltConverter::ToD3DX(pos), false);
+	m_pTransform->SetQuaternion(JoltConverter::ToD3DX(rot));
+}
+//=========================================================
+// 更新後の処理 ( 空間情報 → 物理 )
+//=========================================================
+void CRigidBodyComponent::PostUpdate(void)
+{
+	// プログラムで動かす物だけ、空間情報の位置へ移動させる
+	if (m_desc.motion != MOTION_KINEMATIC || m_bodyID.IsInvalid() || m_pTransform == nullptr) return;
+
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr) return;
+
+	pBodyInterface->MoveKinematic(
+		m_bodyID,
+		JoltConverter::ToJoltPos(m_pTransform->GetPos()),
+		JoltConverter::ToJolt(m_pTransform->GetParameter().quaternion),
+		RIGIDBODYINFO::KinematicDeltaTime);
+}
+//=========================================================
+// 位置を直接変える
+//=========================================================
+void CRigidBodyComponent::SetPosition(const D3DXVECTOR3& pos)
+{
+	if (m_pTransform) m_pTransform->SetPosition(pos);
+
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return;
+
+	pBodyInterface->SetPositionAndRotation(
+		m_bodyID,
+		JoltConverter::ToJoltPos(pos),
+		JoltConverter::ToJolt(m_pTransform ? m_pTransform->GetParameter().quaternion : QUATERNION_NULL),
+		JPH::EActivation::Activate);
+}
+//=========================================================
+// 速度の設定
+//=========================================================
+void CRigidBodyComponent::SetLinearVelocity(const D3DXVECTOR3& velocity)
+{
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return;
+
+	pBodyInterface->SetLinearVelocity(m_bodyID, JoltConverter::ToJolt(velocity));
+}
+//=========================================================
+// 速度の取得
+//=========================================================
+D3DXVECTOR3 CRigidBodyComponent::GetLinearVelocity(void) const
+{
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return VECTOR3_NULL;
+
+	return JoltConverter::ToD3DX(pBodyInterface->GetLinearVelocity(m_bodyID));
+}
+//=========================================================
+// 力を加える
+//=========================================================
+void CRigidBodyComponent::AddForce(const D3DXVECTOR3& force)
+{
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return;
+
+	pBodyInterface->AddForce(m_bodyID, JoltConverter::ToJolt(force));
+}
+//=========================================================
+// 衝撃を加える
+//=========================================================
+void CRigidBodyComponent::AddImpulse(const D3DXVECTOR3& impulse)
+{
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return;
+
+	pBodyInterface->AddImpulse(m_bodyID, JoltConverter::ToJolt(impulse));
+}
+//=========================================================
+// 起こす / 眠らせる
+//=========================================================
+void CRigidBodyComponent::SetActive(bool isActive)
+{
+	// 動かない物は眠ったまま
+	if (m_desc.motion == MOTION_STATIC) return;
+
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return;
+
+	if (isActive)
+	{
+		pBodyInterface->ActivateBody(m_bodyID);
+	}
+	else
+	{
+		pBodyInterface->DeactivateBody(m_bodyID);
+	}
+}
+//=========================================================
+// 起きているか
+//=========================================================
+bool CRigidBodyComponent::IsActive(void) const
+{
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return false;
+
+	return pBodyInterface->IsActive(m_bodyID);
+}
+//=========================================================
+// 描画処理
+//=========================================================
+void CRigidBodyComponent::Draw(void)
+{
+	CPhysicsDebugRenderer* pDebug = CPhysicsDebugRenderer::GetInstance();
+	if (!pDebug->IsVisible() || m_bodyID.IsInvalid()) return;
+
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr) return;
+
+	// 状態で色を変える
+	D3DXCOLOR col;
+	if (m_desc.isTrigger)							col = PhysicsDebugColor::Trigger;
+	else if (m_desc.motion == MOTION_STATIC)		col = PhysicsDebugColor::Static;
+	else if (pBodyInterface->IsActive(m_bodyID))	col = PhysicsDebugColor::Active;
+	else											col = PhysicsDebugColor::Sleep;
+
+	// 物理世界での実際の位置と向き
+	JPH::RVec3 pos;
+	JPH::Quat rot;
+	pBodyInterface->GetPositionAndRotation(m_bodyID, pos, rot);
+
+	const D3DXVECTOR3 bodyPos = JoltConverter::ToD3DX(pos);
+	const D3DXQUATERNION bodyRot = JoltConverter::ToD3DX(rot);
+	const ColliderShape& shape = m_desc.shape;
+
+	// 中心のずれ → 回転 → 移動
+	D3DXMATRIX mtxOffset, mtxRot, mtxTrans;
+	D3DXMatrixTranslation(&mtxOffset, shape.offset.x, shape.offset.y, shape.offset.z);
+	D3DXMatrixRotationQuaternion(&mtxRot, &bodyRot);
+	D3DXMatrixTranslation(&mtxTrans, bodyPos.x, bodyPos.y, bodyPos.z);
+	const D3DXMATRIX mtx = mtxOffset * mtxRot * mtxTrans;
+
+	switch (shape.type)
+	{
+	case ColliderShape::TYPE_SPHERE:
+		pDebug->AddSphere(mtx, shape.fRadius, col);
+		break;
+
+	case ColliderShape::TYPE_CAPSULE:
+		pDebug->AddCapsule(mtx, shape.fRadius, shape.fHalfHeight, col);
+		break;
+
+	case ColliderShape::TYPE_BOX:
+	default:
+		pDebug->AddBox(mtx, shape.halfSize, col);
+		break;
+	}
+}

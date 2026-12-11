@@ -38,3 +38,27 @@ CGameObject* ObjectXFactory::CreateNormalModel(const D3DXVECTOR3& pos, const D3D
 
 	return pObject;
 }
+//=========================================================
+// 当たり判定付きのXファイルモデルを生成する
+//=========================================================
+CGameObject* ObjectXFactory::CreatePhysicsModel(const D3DXVECTOR3& pos, const D3DXVECTOR3& rot, const D3DXVECTOR3& scale, const char* pModelName,
+	CRigidBodyComponent::MOTION motion, ColliderShape::TYPE shapeType, const D3DXCOLOR& col, CGameObject::PRIORITY priority)
+{
+	// 見た目
+	CGameObject* pObject = CreateNormalModel(pos, rot, scale, pModelName, col, priority);
+	if (pObject == nullptr) return nullptr;
+
+	// 剛体のパラメータ設定
+	CRigidBodyComponent::Desc rbparam;
+	rbparam.shape = ColliderShape::FitModel(shapeType);
+	rbparam.motion = motion;
+
+	// 剛体の追加
+	if (pObject->AddComponent<CRigidBodyComponent>(rbparam) == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	return pObject;
+}

@@ -23,6 +23,16 @@
 #include "scene/title.h"
 #include "scene/fade.h"
 #include "core/debugproc.h"
+#include "physics/physics_world.h"
+#include "physics/physics_debug_renderer.h"
+
+//*********************************************************
+// 定数名前空間宣言
+//*********************************************************
+namespace MANAGERINFO
+{
+	const D3DXVECTOR3 Gravity = D3DXVECTOR3(0.0f, -980.0f, 0.0f);	// 物理世界の重力
+}
 
 //=========================================================
 // コンストラクタ
@@ -36,7 +46,8 @@ m_pInputKeyboard(nullptr),
 m_pJoyPad(nullptr),
 m_pInputMouse(nullptr),
 m_pScene(nullptr),
-m_pFade(nullptr)
+m_pFade(nullptr),
+m_pPhysicsWorld(nullptr)
 {
 
 }
@@ -116,8 +127,21 @@ HRESULT CManager::Init(HINSTANCE hInstance, HWND hWnd, BOOL bWindow)
 		return E_FAIL;
 	}
 
+	// 物理世界の生成
+	m_pPhysicsWorld = std::make_unique<CPhysicsWorld>();
+	if (FAILED(m_pPhysicsWorld->Init(MANAGERINFO::Gravity)))
+	{
+		return E_FAIL;
+	}
+
 	// デバッグ表示の初期化
 	if (FAILED(CDebugproc::GetInstance()->Init(m_pRenderer->GetSwapChain())))
+	{
+		return E_FAIL;
+	}
+
+	// 物理のデバッグ描画の初期化
+	if (FAILED(CPhysicsDebugRenderer::GetInstance()->Init(m_pRenderer->GetDevice())))
 	{
 		return E_FAIL;
 	}
@@ -142,6 +166,9 @@ void CManager::Uninit(void)
 	// デバッグ表示の破棄
 	CDebugproc::GetInstance()->Uninit();
 
+	// 物理のデバッグ描画の破棄
+	CPhysicsDebugRenderer::GetInstance()->Uninit();
+
 	// シーンの破棄
 	if (m_pScene)
 	{
@@ -157,6 +184,13 @@ void CManager::Uninit(void)
 	{
 		m_pFade->Uninit();
 		m_pFade.reset();
+	}
+
+	// 物理世界の破棄
+	if (m_pPhysicsWorld)
+	{
+		m_pPhysicsWorld->Uninit();
+		m_pPhysicsWorld.reset();
 	}
 
 	// モデル管理クラスの破棄
@@ -235,6 +269,9 @@ void CManager::Update(void)
 	// デバッグ表示の更新
 	CDebugproc::GetInstance()->Update();
 
+	// 物理のデバッグ描画の更新
+	CPhysicsDebugRenderer::GetInstance()->Update();
+
 	// カメラクラスの更新
 	if (m_pCamera)
 		m_pCamera->Update();
@@ -250,6 +287,10 @@ void CManager::Update(void)
 	// シーンの更新
 	if (m_pScene)
 		m_pScene->Update();
+
+	// 物理世界の更新
+	if (m_pPhysicsWorld)
+		m_pPhysicsWorld->Update();
 
 	// レンダラーの更新
 	if (m_pRenderer)

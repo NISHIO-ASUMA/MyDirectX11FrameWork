@@ -27,6 +27,7 @@ class CInputKeyboard;
 class CJoyPad;
 class CInputMouse;
 class CFade;
+class CPhysicsWorld;
 
 //*********************************************************
 // マネージャークラスを定義
@@ -50,6 +51,7 @@ public:
 	CInputMouse* GetMouse(void) const { return m_pInputMouse.get(); }				// マウスの取得
 	CScene* GetSceneRaw(void) const { return m_pScene.get(); }						// シーンの取得
 	CFade* GetFade(void) const { return m_pFade.get(); }							// フェードの取得
+	CPhysicsWorld* GetPhysicsWorld(void) const { return m_pPhysicsWorld.get(); }	// 物理世界の取得
 
 	void SetScene(std::unique_ptr<CScene> pNewScene);	// 切り替えは基本CFade::SetFadeを使う
 	CScene::MODE GetScene(void) const;
@@ -77,4 +79,5 @@ private:
 	std::unique_ptr<CInputMouse> m_pInputMouse;			// マウスクラス
 	std::unique_ptr<CScene> m_pScene;					// 現在のシーン
 	std::unique_ptr<CFade> m_pFade;						// フェードクラス
+	std::unique_ptr<CPhysicsWorld> m_pPhysicsWorld;		// 物理世界
 };

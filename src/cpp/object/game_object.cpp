@@ -113,3 +113,75 @@ void CGameObject::DrawComponent(void)
 		}
 	}
 }
+//=========================================================
+// 触れ始めた通知
+//=========================================================
+void CGameObject::NotifyCollisionEnter(CGameObject* pOther)
+{
+	if (m_isDeath) return;
+
+	for (size_t nCnt = 0; nCnt < m_vecComponents.size(); nCnt++)
+	{
+		if (m_vecComponents[nCnt]) m_vecComponents[nCnt]->OnCollisionEnter(pOther);
+	}
+}
+//=========================================================
+// 離れた通知
+//=========================================================
+void CGameObject::NotifyCollisionExit(CGameObject* pOther)
+{
+	if (m_isDeath) return;
+
+	for (size_t nCnt = 0; nCnt < m_vecComponents.size(); nCnt++)
+	{
+		if (m_vecComponents[nCnt]) m_vecComponents[nCnt]->OnCollisionExit(pOther);
+	}
+}
+//=========================================================
+// トリガーに入った通知
+//=========================================================
+void CGameObject::NotifyTriggerEnter(CGameObject* pOther)
+{
+	if (m_isDeath) return;
+
+	for (size_t nCnt = 0; nCnt < m_vecComponents.size(); nCnt++)
+	{
+		if (m_vecComponents[nCnt]) m_vecComponents[nCnt]->OnTriggerEnter(pOther);
+	}
+}
+//=========================================================
+// トリガーから出た通知
+//=========================================================
+void CGameObject::NotifyTriggerExit(CGameObject* pOther)
+{
+	if (m_isDeath) return;
+
+	for (size_t nCnt = 0; nCnt < m_vecComponents.size(); nCnt++)
+	{
+		if (m_vecComponents[nCnt]) m_vecComponents[nCnt]->OnTriggerExit(pOther);
+	}
+}
+//=========================================================
+// 触れ続けている通知
+//=========================================================
+void CGameObject::NotifyCollisionStay(CGameObject* pOther)
+{
+	if (m_isDeath) return;
+
+	for (size_t nCnt = 0; nCnt < m_vecComponents.size(); nCnt++)
+	{
+		if (m_vecComponents[nCnt]) m_vecComponents[nCnt]->OnCollisionStay(pOther);
+	}
+}
+//=========================================================
+// トリガーの中にいる通知
+//=========================================================
+void CGameObject::NotifyTriggerStay(CGameObject* pOther)
+{
+	if (m_isDeath) return;
+
+	for (size_t nCnt = 0; nCnt < m_vecComponents.size(); nCnt++)
+	{
+		if (m_vecComponents[nCnt]) m_vecComponents[nCnt]->OnTriggerStay(pOther);
+	}
+}

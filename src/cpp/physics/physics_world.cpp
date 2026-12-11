@@ -27,6 +27,8 @@ m_pJobSystem(nullptr),
 m_pBroadPhaseLayer(nullptr),
 m_pObjectVsBroadPhaseFilter(nullptr),
 m_pObjectLayerPairFilter(nullptr),
+m_pContactListener(nullptr),
+m_pCollisionObserver(nullptr),
 m_pPhysicsSystem(nullptr),
 m_fAccumulator(0.0f),
 m_isInit(false)
@@ -43,7 +45,7 @@ CPhysicsWorld::~CPhysicsWorld()
 //=========================================================
 // 初期化処理
 //=========================================================
-HRESULT CPhysicsWorld::Init(void)
+HRESULT CPhysicsWorld::Init(const D3DXVECTOR3& gravity)
 {
 	if (m_isInit) return S_OK;
 
@@ -78,6 +80,14 @@ HRESULT CPhysicsWorld::Init(void)
 		*m_pObjectVsBroadPhaseFilter,
 		*m_pObjectLayerPairFilter);
 
+	// 重力
+	m_pPhysicsSystem->SetGravity(JoltConverter::ToJolt(gravity));
+
+	// 当たり判定の通知
+	m_pContactListener = std::make_unique<CPhysicsContactListener>();
+	m_pCollisionObserver = std::make_unique<CCollisionObserver>();
+	m_pPhysicsSystem->SetContactListener(m_pContactListener.get());
+
 	m_fAccumulator = 0.0f;
 
 	return S_OK;
@@ -91,6 +101,8 @@ void CPhysicsWorld::Uninit(void)
 
 	// 作った順の逆に破棄する
 	m_pPhysicsSystem.reset();
+	m_pCollisionObserver.reset();
+	m_pContactListener.reset();
 	m_pObjectLayerPairFilter.reset();
 	m_pObjectVsBroadPhaseFilter.reset();
 	m_pBroadPhaseLayer.reset();
@@ -122,6 +134,12 @@ void CPhysicsWorld::Update(float fDeltaTime)
 	{
 		m_pPhysicsSystem->Update(Config::FIXED_TIME_STEP, 1, m_pTempAllocator.get(), m_pJobSystem.get());
 		m_fAccumulator -= Config::FIXED_TIME_STEP;
+	}
+
+	// 当たり判定の通知 ( メインスレッドでまとめて送る )
+	if (m_pCollisionObserver && m_pContactListener)
+	{
+		m_pCollisionObserver->Dispatch(*m_pContactListener);
 	}
 }
 //=========================================================

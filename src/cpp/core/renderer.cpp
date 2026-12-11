@@ -21,6 +21,7 @@
 #include "core/input.h"
 #include "scene/fade.h"
 #include "core/debugproc.h"
+#include "physics/physics_debug_renderer.h"
 
 //*********************************************************
 // 定数名前空間宣言
@@ -197,6 +198,9 @@ void CRenderer::Draw(void)
 
 	// 全オブジェクト描画処理
 	CObjectManager::GetInstance()->Draw();
+
+	// 当たり判定の形を描画 ( オブジェクトの描画中にためた線 )
+	CPhysicsDebugRenderer::GetInstance()->Draw();
 
 	// シーンの描画処理
 	CScene* pScene = CManager::GetInstance()->GetSceneRaw();

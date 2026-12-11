@@ -67,6 +67,14 @@ public:
 	void PostUpdateComponent(void);
 	void DrawComponent(void);
 
+	// 当たり判定の通知を全コンポーネントへ流す
+	void NotifyCollisionEnter(CGameObject* pOther);
+	void NotifyCollisionStay(CGameObject* pOther);
+	void NotifyCollisionExit(CGameObject* pOther);
+	void NotifyTriggerEnter(CGameObject* pOther);
+	void NotifyTriggerStay(CGameObject* pOther);
+	void NotifyTriggerExit(CGameObject* pOther);
+
 	void SetDeath(void) { m_isDeath = true; }					// 死亡フラグを立てる
 	bool IsDeath(void) const { return m_isDeath; }				// 死亡しているか
 	void SetActive(bool isActive) { m_isActive = isActive; }	// 更新するかの設定

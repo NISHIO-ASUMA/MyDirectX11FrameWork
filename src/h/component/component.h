@@ -51,6 +51,14 @@ public:
 	virtual void PostUpdate(void) {};
 	virtual void Draw(void) {};
 
+	// 当たり判定の通知 ( 必要なコンポーネントだけ上書きする )
+	virtual void OnCollisionEnter(CGameObject* /*pOther*/) {}	// 触れ始めた
+	virtual void OnCollisionStay(CGameObject* /*pOther*/) {}	// 触れ続けている
+	virtual void OnCollisionExit(CGameObject* /*pOther*/) {}	// 離れた
+	virtual void OnTriggerEnter(CGameObject* /*pOther*/) {}		// トリガーに入った
+	virtual void OnTriggerStay(CGameObject* /*pOther*/) {}		// トリガーの中にいる
+	virtual void OnTriggerExit(CGameObject* /*pOther*/) {}		// トリガーから出た
+
 	/// <summary>
 	/// 持ち主の取得
 	/// </summary>

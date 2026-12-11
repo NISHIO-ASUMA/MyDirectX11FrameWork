@@ -147,6 +147,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="src\cpp\component\collision_test_component.cpp" />
     <ClCompile Include="src\cpp\component\component.cpp" />
     <ClCompile Include="src\cpp\component\model_x_component.cpp" />
     <ClCompile Include="src\cpp\component\polygon_2d_component.cpp" />
@@ -176,6 +177,10 @@
     <ClCompile Include="src\cpp\math\convertmath.cpp" />
     <ClCompile Include="src\cpp\object\game_object.cpp" />
     <ClCompile Include="src\cpp\object\object_manager.cpp" />
+    <ClCompile Include="src\cpp\physics\collider_shape.cpp" />
+    <ClCompile Include="src\cpp\physics\collision_observer.cpp" />
+    <ClCompile Include="src\cpp\physics\physics_contact_listener.cpp" />
+    <ClCompile Include="src\cpp\physics\physics_debug_renderer.cpp" />
     <ClCompile Include="src\cpp\physics\physics_layer_filter.cpp" />
     <ClCompile Include="src\cpp\physics\physics_report.cpp" />
     <ClCompile Include="src\cpp\physics\physics_world.cpp" />
@@ -184,6 +189,7 @@
     <ClCompile Include="src\cpp\scene\title.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\h\component\collision_test_component.h" />
     <ClInclude Include="src\h\component\component.h" />
     <ClInclude Include="src\h\component\model_x_component.h" />
     <ClInclude Include="src\h\component\polygon_2d_component.h" />
@@ -208,6 +214,10 @@
     <ClInclude Include="src\h\math\convertmath.h" />
     <ClInclude Include="src\h\object\game_object.h" />
     <ClInclude Include="src\h\object\object_manager.h" />
+    <ClInclude Include="src\h\physics\collider_shape.h" />
+    <ClInclude Include="src\h\physics\collision_observer.h" />
+    <ClInclude Include="src\h\physics\physics_contact_listener.h" />
+    <ClInclude Include="src\h\physics\physics_debug_renderer.h" />
     <ClInclude Include="src\h\physics\physics_layer.h" />
     <ClInclude Include="src\h\physics\physics_layer_filter.h" />
     <ClInclude Include="src\h\physics\physics_report.h" />
@@ -235,6 +245,12 @@
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+    </FxCompile>
+    <FxCompile Include="data\SHADER\debug_line.hlsl">
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VSMain</EntryPointName>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
   </ItemGroup>
   <ItemGroup>

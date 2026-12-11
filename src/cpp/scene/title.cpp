@@ -11,12 +11,22 @@
 #include "scene/title.h"
 
 //*********************************************************
-// インクルードファイル
+// ファクトリーインクルードファイル
 //*********************************************************
 #include "Factory/object_2d_factory.h"
 #include "Factory/object_3d_factory.h"
 #include "Factory/object_x_factory.h"
+
+//*********************************************************
+// コンポーネントのインクルードファイル
+//*********************************************************
+#include "component/rigidbody_component.h"
 #include "core/debugproc.h"
+#include "core/manager.h"
+#include "physics/physics_world.h"
+#include "object/object_manager.h"
+#include "component/transform_component.h"
+#include "component/collision_test_component.h"
 
 //=========================================================
 // コンストラクタ
@@ -37,14 +47,11 @@ CTitle::~CTitle()
 //=========================================================
 HRESULT CTitle::Init(void)
 {
-	// 2Dポリゴン生成
-	Object2DFactory::CreatePolygon(D3DXVECTOR3(640.0f, 60.0f, 0.0f), D3DXVECTOR2(100.0f, 100.0f), COLOR_WHITE);
+	// 床の生成
+	Object3DFactory::CreatePhysicsPolygon(VECTOR3_NULL, VECTOR3_NULL, D3DXVECTOR2(300.0f, 300.0f), COLOR_WHITE, "Select4P.jpg");
 
-	// 3Dポリゴン生成
-	Object3DFactory::CreatePolygon(VECTOR3_NULL, VECTOR3_NULL, D3DXVECTOR2(300.0f, 300.0f), COLOR_WHITE, "Select4P.jpg");
-
-	// Xファイル生成
-	ObjectXFactory::CreateNormalModel(VECTOR3_NULL, VECTOR3_NULL, INITSCALE, "Door.x");
+	// 検証 : 落ちてくるドアを生成
+	ObjectXFactory::CreatePhysicsModel(D3DXVECTOR3(0.0f, 200.0f, 0.0f), D3DXVECTOR3(0.4f, 0.0f, 0.6f), INITSCALE, "Door.x");
 
 	return S_OK;
 }
@@ -60,7 +67,7 @@ void CTitle::Uninit(void)
 //=========================================================
 void CTitle::Update(void)
 {
-	CDebugproc::GetInstance()->Print("シーン : TITLE\n");
+	CDebugproc::GetInstance()->Print("scene : [ TITLE ]\n");
 }
 //=========================================================
 // 描画処理

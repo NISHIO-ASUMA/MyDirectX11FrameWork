@@ -38,3 +38,52 @@ CGameObject* Object3DFactory::CreatePolygon(const D3DXVECTOR3& pos, const D3DXVE
 
 	return pObject;
 }
+//=========================================================
+// 当たり判定付きの3Dポリゴンを生成する
+//=========================================================
+CGameObject* Object3DFactory::CreatePhysicsPolygon(const D3DXVECTOR3& pos, const D3DXVECTOR3& rot, const D3DXVECTOR2& size,
+	const D3DXCOLOR& col, const char* pTexName, CGameObject::PRIORITY priority)
+{
+	// 見た目
+	CGameObject* pObject = CreatePolygon(pos, rot, size, col, pTexName, priority);
+	if (pObject == nullptr) return nullptr;
+
+	// 剛体のパラメータ
+	CRigidBodyComponent::Desc floorDesc;
+	floorDesc.shape = ColliderShape::Box(D3DXVECTOR3(150.0f, 1.0f, 150.0f));
+	floorDesc.motion = CRigidBodyComponent::MOTION_STATIC;
+
+	// 剛体の生成
+	if (pObject->AddComponent<CRigidBodyComponent>(floorDesc) == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	return pObject;
+}
+//=========================================================
+// 当たり判定だけのオブジェクトを生成する
+//=========================================================
+CGameObject* Object3DFactory::CreateCollider(const D3DXVECTOR3& pos, const D3DXVECTOR3& rot, const CRigidBodyComponent::Desc& desc)
+{
+	// オブジェクトの生成
+	CGameObject* pObject = CObjectManager::GetInstance()->CreateObject();
+	if (pObject == nullptr) return nullptr;
+
+	// 空間情報
+	if (pObject->AddComponent<CTransformComponent>(pos, rot) == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	// 剛体
+	if (pObject->AddComponent<CRigidBodyComponent>(desc) == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	return pObject;
+}
