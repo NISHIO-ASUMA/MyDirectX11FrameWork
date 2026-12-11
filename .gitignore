@@ -69,6 +69,7 @@ Testing/
 
 /.Debug
 /.Release
+/.vs
 /.x64
 .*cso
 .*user
