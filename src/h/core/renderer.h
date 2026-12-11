@@ -27,7 +27,7 @@ public:
 	//*************************
 	enum BLEND
 	{
-		BLEND_NONE = 0,	// 無し ( 不透明 )
+		BLEND_NONE = 0,	// 無し
 		BLEND_ALPHA,	// 半透明
 		BLEND_ADD,		// 加算合成
 		BLEND_SUB,		// 減算合成
@@ -40,8 +40,8 @@ public:
 	enum DEPTH
 	{
 		DEPTH_ENABLE = 0,	// 深度テスト有り・書き込み有り
-		DEPTH_NOWRITE,		// 深度テスト有り・書き込み無し ( エフェクト等 )
-		DEPTH_DISABLE,		// 深度テスト無し ( 2D / UI )
+		DEPTH_NOWRITE,		// 深度テスト有り・書き込み無し
+		DEPTH_DISABLE,		// 深度テスト無し
 		DEPTH_MAX
 	};
 
@@ -63,7 +63,7 @@ public:
 	{
 		SAMPLER_LINEAR_WRAP = 0,	// 線形補間・繰り返し
 		SAMPLER_LINEAR_CLAMP,		// 線形補間・端を引き延ばし
-		SAMPLER_POINT_WRAP,			// 補間無し・繰り返し ( ドット絵等 )
+		SAMPLER_POINT_WRAP,			// 補間無し・繰り返し
 		SAMPLER_MAX
 	};
 
@@ -114,7 +114,7 @@ private:
 	HRESULT CreateMaterialBuffer(void);
 
 	//*************************
-	// マテリアルの定数バッファ ( b3 )
+	// マテリアルの定数バッファ
 	//*************************
 	struct MaterialBuffer
 	{

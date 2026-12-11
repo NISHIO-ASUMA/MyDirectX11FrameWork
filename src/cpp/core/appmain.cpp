@@ -2,7 +2,8 @@
 //
 // アプリケーションメイン処理 [ appmain.cpp ]
 // Author : Asuma Nishio
-//
+// TODO : そろそろFPS描画をデバッグ表示に移行しましょう
+// 
 //=========================================================
 
 //*********************************************************
@@ -21,8 +22,8 @@
 //*********************************************************
 namespace MAIN
 {
-	constexpr DWORD FPS_INTERVAL = 500;			// FPS計測間隔 ( ミリ秒 )
-	constexpr DWORD FRAME_TIME = 1000 / 60;		// 1フレームの時間 ( ミリ秒 )
+	constexpr DWORD FPS_INTERVAL = 500;			// FPS計測間隔
+	constexpr DWORD FRAME_TIME = 1000 / 60;		// 1フレームの時間
 }
 
 //*********************************************************
@@ -40,10 +41,10 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE /*hInstancePrev*
 	_CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF | _CRTDBG_CHECK_ALWAYS_DF);		// メモリリーク検知用のフラグ
 #endif // _DEBUG
 
-	// 高DPI対応 ( Windowsの表示スケールで画面が引き伸ばされてぼやけるのを防ぐ )
+	// 高DPI対応
 	SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
-	// COMの初期化 ( テクスチャ読み込み(WIC)やサウンドで必要 )
+	// COMの初期化
 	if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return -1;
 
 	WNDCLASSEX wcex =
@@ -58,7 +59,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE /*hInstancePrev*
 		LoadCursor(nullptr, IDC_ARROW),		// マウスカーソル
 		(HBRUSH)(COLOR_WINDOW + 1),			// クライアント領域の背景色
 		nullptr,							// メニューバー
-		CLASS_NAME,					// ウインドウクラスの名前
+		CLASS_NAME,							// ウインドウクラスの名前
 		LoadIcon(nullptr, IDI_APPLICATION),	// ファイルアイコン
 	};
 
@@ -69,11 +70,11 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE /*hInstancePrev*
 		return -1;
 	}
 
-	// 表示スケールの取得 ( 100% = 96 / 150% = 144 )
+	// 表示スケールの取得
 	const UINT nDpi = GetDpiForSystem();
 	const float fScale = static_cast<float>(nDpi) / static_cast<float>(USER_DEFAULT_SCREEN_DPI);
 
-	// クライアント領域がゲーム画面サイズ × スケールになるように調整 ( 150% なら 1920x1080 )
+	// クライアント領域の設定
 	RECT rect = { 0, 0,
 		static_cast<LONG>(SCREEN_WIDTH * fScale + 0.5f),
 		static_cast<LONG>(SCREEN_HEIGHT * fScale + 0.5f) };
@@ -103,7 +104,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE /*hInstancePrev*
 	// マネージャーの初期化処理
 	if (FAILED(CManager::GetInstance()->Init(hInstance, hWnd, TRUE)))
 	{
-		// 途中まで作った物を片付けて終了
+		// 終了処理
 		CManager::GetInstance()->Uninit();
 		UnregisterClass(CLASS_NAME, hInstance);
 		CoUninitialize();
@@ -148,7 +149,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE /*hInstancePrev*
 				dwFPSLastTime = dwCurrentTime;	// 保存
 				dwFrameCount = 0;				// 0に戻す
 
-				// TODO : レンダラーへFPSを渡す
+				//// TODO : レンダラーへFPSを渡す
 				//CManager::GetInstance()->GetRenderer()->SetFps(nCountFPS);
 
 #ifdef _DEBUG

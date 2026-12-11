@@ -73,6 +73,7 @@ using Microsoft::WRL::ComPtr;
 // D3DX互換数学ライブラリ ( D3DXVECTOR3 → XMFLOAT3 ラッパー )
 //*********************************************************
 #include "math/convertmath.h"
+#include "utility/jolt_converter.h"
 
 //*********************************************************
 // システムマクロ定義

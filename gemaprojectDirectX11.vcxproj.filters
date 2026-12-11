@@ -179,6 +179,9 @@
     <ClInclude Include="src\h\component\rigidbody_component.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="src\h\utility\jolt_converter.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="data\SHADER\basic3d.hlsl" />

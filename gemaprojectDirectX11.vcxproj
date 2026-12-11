@@ -65,9 +65,11 @@
   </ImportGroup>
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="JoltLib\Jolt.props" />
   </ImportGroup>
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="JoltLib\Jolt.props" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -113,7 +115,7 @@
       <PreprocessorDefinitions>_DEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>src/cpp;src/h;src/h/core;src/cpp/cpre</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>src/cpp;src/h;src/h/core;src/cpp/cpre;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <ForcedIncludeFiles>pch.h</ForcedIncludeFiles>
@@ -132,7 +134,7 @@
       <PreprocessorDefinitions>NDEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>src/cpp;src/h;src/h/core;src/cpp/cpre</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>src/cpp;src/h;src/h/core;src/cpp/cpre;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <ForcedIncludeFiles>pch.h</ForcedIncludeFiles>
@@ -206,6 +208,7 @@
     <ClInclude Include="src\h\scene\fade.h" />
     <ClInclude Include="src\h\scene\scene.h" />
     <ClInclude Include="src\h\scene\title.h" />
+    <ClInclude Include="src\h\utility\jolt_converter.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="data\SHADER\basic2d.hlsl">
@@ -229,6 +232,11 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="data\SHADER\common.hlsli" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="JoltLib\Jolt.vcxproj">
+      <Project>{6C59490F-D280-4EE2-A3AB-7BB66A2F6C2E}</Project>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
