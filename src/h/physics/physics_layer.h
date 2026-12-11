@@ -27,7 +27,7 @@ namespace PhysicsGroup
 
 	//*************************
 	// グループ ( 自分が何者か )
-	// 1 << 14 まで追加できる ( 1 << 15 は内部で使う )
+	// 1 << 14 まで追加できる
 	//*************************
 	enum GROUP : Type
 	{
@@ -48,8 +48,8 @@ namespace PhysicsGroup
 	{
 		MASK_NONE = 0,				// 何とも当たらない
 		MASK_ALL = GROUP_ALL,		// 全部と当たる
-		MASK_DEFAULT = GROUP_ALL,	// 標準 ( 全部と当たる )
-		MASK_GROUND = GROUP_ALL,	// 地面 ( 全部と当たる )
+		MASK_DEFAULT = GROUP_ALL,	// 標準
+		MASK_GROUND = GROUP_ALL,	// 地面
 		MASK_PLAYER = GROUP_DEFAULT | GROUP_GROUND | GROUP_ENEMY | GROUP_MAPOBJECT,		// プレイヤー
 		MASK_ENEMY = GROUP_DEFAULT | GROUP_GROUND | GROUP_PLAYER | GROUP_MAPOBJECT,		// 敵
 		MASK_MAPOBJECT = GROUP_DEFAULT | GROUP_GROUND | GROUP_PLAYER | GROUP_ENEMY | GROUP_MAPOBJECT	// マップオブジェクト
