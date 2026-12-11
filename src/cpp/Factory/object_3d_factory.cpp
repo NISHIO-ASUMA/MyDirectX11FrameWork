@@ -50,7 +50,9 @@ CGameObject* Object3DFactory::CreatePhysicsPolygon(const D3DXVECTOR3& pos, const
 
 	// çÑëÃÇÃÉpÉâÉÅÅ[É^
 	CRigidBodyComponent::Desc floorDesc;
-	floorDesc.shape = ColliderShape::Box(D3DXVECTOR3(150.0f, 1.0f, 150.0f));
+	floorDesc.group = PhysicsGroup::GROUP_GROUND;
+	floorDesc.mask = PhysicsGroup::MASK_ALL;
+	floorDesc.shape = ColliderShape::Box(D3DXVECTOR3(150.0f, 0.5f, 150.0f));
 	floorDesc.motion = CRigidBodyComponent::MOTION_STATIC;
 
 	// çÑëÃÇÃê∂ê¨

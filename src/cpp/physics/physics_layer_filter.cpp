@@ -11,14 +11,6 @@
 #include "physics/physics_layer_filter.h"
 
 //=========================================================
-// コンストラクタ
-//=========================================================
-CBroadPhaseLayerInterface::CBroadPhaseLayerInterface()
-{
-	m_aObjectToBroadPhase[PhysicsLayer::NON_MOVING] = PhysicsBroadPhaseLayer::NON_MOVING;
-	m_aObjectToBroadPhase[PhysicsLayer::MOVING] = PhysicsBroadPhaseLayer::MOVING;
-}
-//=========================================================
 // ブロードフェーズレイヤー数の取得
 //=========================================================
 JPH::uint CBroadPhaseLayerInterface::GetNumBroadPhaseLayers(void) const
@@ -30,21 +22,15 @@ JPH::uint CBroadPhaseLayerInterface::GetNumBroadPhaseLayers(void) const
 //=========================================================
 JPH::BroadPhaseLayer CBroadPhaseLayerInterface::GetBroadPhaseLayer(JPH::ObjectLayer inLayer) const
 {
-	JPH_ASSERT(inLayer < PhysicsLayer::NUM_LAYERS);
-	return m_aObjectToBroadPhase[inLayer];
+	return PhysicsLayer::IsStatic(inLayer) ? PhysicsBroadPhaseLayer::NON_MOVING : PhysicsBroadPhaseLayer::MOVING;
 }
 #if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
 //=========================================================
-// ブロードフェーズレイヤー名の取得 ( プロファイラー用 )
+// ブロードフェーズレイヤー名の取得
 //=========================================================
 const char* CBroadPhaseLayerInterface::GetBroadPhaseLayerName(JPH::BroadPhaseLayer inLayer) const
 {
-	switch (static_cast<JPH::BroadPhaseLayer::Type>(inLayer))
-	{
-	case static_cast<JPH::BroadPhaseLayer::Type>(PhysicsBroadPhaseLayer::NON_MOVING):	return "NON_MOVING";
-	case static_cast<JPH::BroadPhaseLayer::Type>(PhysicsBroadPhaseLayer::MOVING):		return "MOVING";
-	default:																			return "INVALID";
-	}
+	return (inLayer == PhysicsBroadPhaseLayer::NON_MOVING) ? "NON_MOVING" : "MOVING";
 }
 #endif
 //=========================================================
@@ -52,37 +38,27 @@ const char* CBroadPhaseLayerInterface::GetBroadPhaseLayerName(JPH::BroadPhaseLay
 //=========================================================
 bool CObjectVsBroadPhaseLayerFilter::ShouldCollide(JPH::ObjectLayer inLayer1, JPH::BroadPhaseLayer inLayer2) const
 {
-	switch (inLayer1)
+	// 動かない物は動く物とだけ当たる
+	if (PhysicsLayer::IsStatic(inLayer1))
 	{
-	case PhysicsLayer::NON_MOVING:
-		// 動かない物は動く物とだけ当たる
 		return inLayer2 == PhysicsBroadPhaseLayer::MOVING;
-
-	case PhysicsLayer::MOVING:
-		// 動く物は全部と当たる
-		return true;
-
-	default:
-		JPH_ASSERT(false);
-		return false;
 	}
+
+	return true;
 }
 //=========================================================
 // オブジェクトレイヤー同士の判定
 //=========================================================
 bool CObjectLayerPairFilter::ShouldCollide(JPH::ObjectLayer inObject1, JPH::ObjectLayer inObject2) const
 {
-	switch (inObject1)
-	{
-	case PhysicsLayer::NON_MOVING:
-		// 動かない物同士は当たらない
-		return inObject2 == PhysicsLayer::MOVING;
+	// 動かない物同士は当たらない
+	if (PhysicsLayer::IsStatic(inObject1) && PhysicsLayer::IsStatic(inObject2)) return false;
 
-	case PhysicsLayer::MOVING:
-		return true;
+	// お互いのマスクに相手のグループが入っている時だけ当たる
+	const PhysicsGroup::Type group1 = PhysicsLayer::GetGroup(inObject1);
+	const PhysicsGroup::Type group2 = PhysicsLayer::GetGroup(inObject2);
+	const PhysicsGroup::Type mask1 = PhysicsLayer::GetMask(inObject1);
+	const PhysicsGroup::Type mask2 = PhysicsLayer::GetMask(inObject2);
 
-	default:
-		JPH_ASSERT(false);
-		return false;
-	}
+	return (group1 & mask2) != 0 && (group2 & mask1) != 0;
 }

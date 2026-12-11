@@ -13,7 +13,8 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <AdditionalIncludeDirectories>$(JoltRootDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>JPH_OBJECT_STREAM;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- ObjectLayer を32bitにして、グループとマスクを入れられるようにする -->
+      <PreprocessorDefinitions>JPH_OBJECT_STREAM;JPH_OBJECT_LAYER_BITS=32;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
 

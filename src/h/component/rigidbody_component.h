@@ -16,6 +16,7 @@
 #include "component/component.h"
 #include <Jolt/Physics/Body/BodyID.h>
 #include "physics/collider_shape.h"
+#include "physics/physics_layer.h"
 
 //*********************************************************
 // 前方宣言
@@ -53,6 +54,8 @@ public:
 		bool isTrigger = false;							// true で押し返さず通知だけする
 		bool isAllowSleep = true;						// 止まったら眠らせるか
 		bool isStartActive = true;						// 起きた状態で始めるか
+		PhysicsGroup::Type group = PhysicsGroup::GROUP_DEFAULT;	// 自分のグループ ( GROUP_ )
+		PhysicsGroup::Type mask = PhysicsGroup::MASK_ALL;		// 当たる相手 ( MASK_ か GROUP_ の組み合わせ )
 	};
 
 	CRigidBodyComponent(const Desc& desc);
@@ -72,11 +75,41 @@ public:
 	void SetActive(bool isActive);							// 起こす / 眠らせる
 	bool IsActive(void) const;								// 起きているか
 
-	const JPH::BodyID& GetBodyID(void) const { return m_bodyID; }	// 剛体IDの取得
-	MOTION GetMotion(void) const { return m_desc.motion; }			// 動き方の取得
-	bool IsTrigger(void) const { return m_desc.isTrigger; }			// トリガーか
+	void SetAngularVelocity(const D3DXVECTOR3& velocity);	// 回転速度の設定
+	D3DXVECTOR3 GetAngularVelocity(void) const;				// 回転速度の取得
+	void AddTorque(const D3DXVECTOR3& torque);				// 回す力を加える
+	void AddAngularImpulse(const D3DXVECTOR3& impulse);		// 回す衝撃を加える
+
+	void SetGroup(PhysicsGroup::Type group);				// グループの設定
+	void SetMask(PhysicsGroup::Type mask);					// 当たる相手の設定
+	void SetFriction(float fFriction);						// 摩擦の設定
+	void SetRestitution(float fRestitution);				// 反発の設定
+	void SetGravityFactor(float fGravityFactor);			// 重力の倍率の設定
+
+	D3DXVECTOR3 GetPosition(void) const;					// 物理世界での位置
+	D3DXQUATERNION GetRotation(void) const;					// 物理世界での向き
+	D3DXVECTOR3 GetCenterOfMass(void) const;				// 重心の位置
+	float GetMass(void) const;								// 質量
+
+	const JPH::BodyID& GetBodyID(void) const { return m_bodyID; }			// 剛体IDの取得
+	const Desc& GetDesc(void) const { return m_desc; }						// 生成時の設定の取得
+	const ColliderShape& GetShape(void) const { return m_desc.shape; }		// 形の取得
+	MOTION GetMotion(void) const { return m_desc.motion; }					// 動き方の取得
+	PhysicsGroup::Type GetGroup(void) const { return m_desc.group; }		// グループの取得
+	PhysicsGroup::Type GetMask(void) const { return m_desc.mask; }			// 当たる相手の取得
+	float GetFriction(void) const { return m_desc.fFriction; }				// 摩擦の取得
+	float GetRestitution(void) const { return m_desc.fRestitution; }		// 反発の取得
+	float GetGravityFactor(void) const { return m_desc.fGravityFactor; }	// 重力の倍率の取得
+
+	bool IsValid(void) const { return !m_bodyID.IsInvalid(); }				// 物理世界にいるか
+	bool IsTrigger(void) const { return m_desc.isTrigger; }					// トリガーか
+	bool IsStatic(void) const { return m_desc.motion == MOTION_STATIC; }		// 動かないか
+	bool IsKinematic(void) const { return m_desc.motion == MOTION_KINEMATIC; }	// プログラムで動かすか
+	bool IsDynamic(void) const { return m_desc.motion == MOTION_DYNAMIC; }		// 物理で動くか
 
 private:
+
+	void UpdateObjectLayer(void);			// グループ・マスクを物理世界へ反映
 
 	Desc m_desc;							// 生成時の設定
 	JPH::BodyID m_bodyID;					// 物理世界での剛体ID

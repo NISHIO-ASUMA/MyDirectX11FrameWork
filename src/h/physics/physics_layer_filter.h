@@ -22,18 +22,12 @@ class CBroadPhaseLayerInterface final : public JPH::BroadPhaseLayerInterface
 {
 public:
 
-	CBroadPhaseLayerInterface();
-
 	JPH::uint GetNumBroadPhaseLayers(void) const override;
 	JPH::BroadPhaseLayer GetBroadPhaseLayer(JPH::ObjectLayer inLayer) const override;
 
 #if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
 	const char* GetBroadPhaseLayerName(JPH::BroadPhaseLayer inLayer) const override;
 #endif
-
-private:
-
-	JPH::BroadPhaseLayer m_aObjectToBroadPhase[PhysicsLayer::NUM_LAYERS];	// 対応表
 };
 
 //*********************************************************
@@ -47,7 +41,7 @@ public:
 };
 
 //*********************************************************
-// オブジェクトレイヤー同士が当たるか
+// オブジェクトレイヤー同士が当たるか ( グループとマスクで判定 )
 //*********************************************************
 class CObjectLayerPairFilter final : public JPH::ObjectLayerPairFilter
 {

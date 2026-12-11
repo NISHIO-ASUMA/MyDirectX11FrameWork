@@ -14,6 +14,8 @@
 // インクルードファイル
 //*********************************************************
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Body/Body.h>
 #include "core/manager.h"
 #include "physics/physics_world.h"
 #include "physics/physics_layer.h"
@@ -114,7 +116,7 @@ HRESULT CRigidBodyComponent::Init(void)
 	if (pShape == nullptr) return E_FAIL;
 
 	// 剛体の設定
-	const JPH::ObjectLayer layer = (m_desc.motion == MOTION_STATIC) ? PhysicsLayer::NON_MOVING : PhysicsLayer::MOVING;
+	const JPH::ObjectLayer layer = PhysicsLayer::Make(m_desc.group, m_desc.mask, m_desc.motion == MOTION_STATIC);
 
 	JPH::BodyCreationSettings settings(
 		pShape.GetPtr(),
@@ -342,4 +344,156 @@ void CRigidBodyComponent::Draw(void)
 		pDebug->AddBox(mtx, shape.halfSize, col);
 		break;
 	}
+}
+//=========================================================
+// 回転速度の設定
+//=========================================================
+void CRigidBodyComponent::SetAngularVelocity(const D3DXVECTOR3& velocity)
+{
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return;
+
+	pBodyInterface->SetAngularVelocity(m_bodyID, JoltConverter::ToJolt(velocity));
+}
+//=========================================================
+// 回転速度の取得
+//=========================================================
+D3DXVECTOR3 CRigidBodyComponent::GetAngularVelocity(void) const
+{
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return VECTOR3_NULL;
+
+	return JoltConverter::ToD3DX(pBodyInterface->GetAngularVelocity(m_bodyID));
+}
+//=========================================================
+// 回す力を加える
+//=========================================================
+void CRigidBodyComponent::AddTorque(const D3DXVECTOR3& torque)
+{
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return;
+
+	pBodyInterface->AddTorque(m_bodyID, JoltConverter::ToJolt(torque));
+}
+//=========================================================
+// 回す衝撃を加える
+//=========================================================
+void CRigidBodyComponent::AddAngularImpulse(const D3DXVECTOR3& impulse)
+{
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return;
+
+	pBodyInterface->AddAngularImpulse(m_bodyID, JoltConverter::ToJolt(impulse));
+}
+//=========================================================
+// グループの設定
+//=========================================================
+void CRigidBodyComponent::SetGroup(PhysicsGroup::Type group)
+{
+	m_desc.group = group;
+	UpdateObjectLayer();
+}
+//=========================================================
+// 当たる相手の設定
+//=========================================================
+void CRigidBodyComponent::SetMask(PhysicsGroup::Type mask)
+{
+	m_desc.mask = mask;
+	UpdateObjectLayer();
+}
+//=========================================================
+// 摩擦の設定
+//=========================================================
+void CRigidBodyComponent::SetFriction(float fFriction)
+{
+	m_desc.fFriction = fFriction;
+
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return;
+
+	pBodyInterface->SetFriction(m_bodyID, fFriction);
+}
+//=========================================================
+// 反発の設定
+//=========================================================
+void CRigidBodyComponent::SetRestitution(float fRestitution)
+{
+	m_desc.fRestitution = fRestitution;
+
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return;
+
+	pBodyInterface->SetRestitution(m_bodyID, fRestitution);
+}
+//=========================================================
+// 重力の倍率の設定
+//=========================================================
+void CRigidBodyComponent::SetGravityFactor(float fGravityFactor)
+{
+	m_desc.fGravityFactor = fGravityFactor;
+
+	// 動かない物は重力を持たない
+	if (m_desc.motion == MOTION_STATIC) return;
+
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return;
+
+	pBodyInterface->SetGravityFactor(m_bodyID, fGravityFactor);
+}
+//=========================================================
+// 物理世界での位置
+//=========================================================
+D3DXVECTOR3 CRigidBodyComponent::GetPosition(void) const
+{
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return VECTOR3_NULL;
+
+	return JoltConverter::ToD3DX(pBodyInterface->GetPosition(m_bodyID));
+}
+//=========================================================
+// 物理世界での向き
+//=========================================================
+D3DXQUATERNION CRigidBodyComponent::GetRotation(void) const
+{
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return QUATERNION_NULL;
+
+	return JoltConverter::ToD3DX(pBodyInterface->GetRotation(m_bodyID));
+}
+//=========================================================
+// 重心の位置
+//=========================================================
+D3DXVECTOR3 CRigidBodyComponent::GetCenterOfMass(void) const
+{
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return VECTOR3_NULL;
+
+	return JoltConverter::ToD3DX(pBodyInterface->GetCenterOfMassPosition(m_bodyID));
+}
+//=========================================================
+// 質量
+//=========================================================
+float CRigidBodyComponent::GetMass(void) const
+{
+	if (m_desc.motion != MOTION_DYNAMIC || m_bodyID.IsInvalid()) return 0.0f;
+
+	CPhysicsWorld* pWorld = CManager::GetInstance()->GetPhysicsWorld();
+	if (pWorld == nullptr || pWorld->GetPhysicsSystem() == nullptr) return 0.0f;
+
+	// 剛体を読み取り用にロックして調べる
+	JPH::BodyLockRead lock(pWorld->GetPhysicsSystem()->GetBodyLockInterface(), m_bodyID);
+	if (!lock.Succeeded()) return 0.0f;
+
+	const float fInvMass = lock.GetBody().GetMotionProperties()->GetInverseMass();
+	return (fInvMass > 0.0f) ? 1.0f / fInvMass : 0.0f;
+}
+//=========================================================
+// グループ・マスクを物理世界へ反映
+//=========================================================
+void CRigidBodyComponent::UpdateObjectLayer(void)
+{
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return;
+
+	pBodyInterface->SetObjectLayer(m_bodyID, PhysicsLayer::Make(m_desc.group, m_desc.mask, m_desc.motion == MOTION_STATIC));
 }
