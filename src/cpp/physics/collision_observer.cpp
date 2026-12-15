@@ -143,7 +143,7 @@ void CCollisionObserver::Clear(void)
 	m_stayPairs.clear();
 }
 //=========================================================
-// 組のキーを作る ( 順番が逆でも同じキーにする )
+// 組のキーを作る
 //=========================================================
 JPH::uint64 CCollisionObserver::MakeKey(const JPH::BodyID& body1, const JPH::BodyID& body2)
 {
@@ -176,17 +176,17 @@ void CCollisionObserver::Notify(const PAIR& pair, NOTIFY notify) const
 	{
 	case NOTIFY_ENTER:
 		if (pair.isTrigger) { pObject1->NotifyTriggerEnter(pObject2); pObject2->NotifyTriggerEnter(pObject1); }
-		else				{ pObject1->NotifyCollisionEnter(pObject2); pObject2->NotifyCollisionEnter(pObject1); }
+		else { pObject1->NotifyCollisionEnter(pObject2); pObject2->NotifyCollisionEnter(pObject1); }
 		break;
 
 	case NOTIFY_STAY:
 		if (pair.isTrigger) { pObject1->NotifyTriggerStay(pObject2); pObject2->NotifyTriggerStay(pObject1); }
-		else				{ pObject1->NotifyCollisionStay(pObject2); pObject2->NotifyCollisionStay(pObject1); }
+		else { pObject1->NotifyCollisionStay(pObject2); pObject2->NotifyCollisionStay(pObject1); }
 		break;
 
 	case NOTIFY_EXIT:
 		if (pair.isTrigger) { pObject1->NotifyTriggerExit(pObject2); pObject2->NotifyTriggerExit(pObject1); }
-		else				{ pObject1->NotifyCollisionExit(pObject2); pObject2->NotifyCollisionExit(pObject1); }
+		else { pObject1->NotifyCollisionExit(pObject2); pObject2->NotifyCollisionExit(pObject1); }
 		break;
 
 	default:

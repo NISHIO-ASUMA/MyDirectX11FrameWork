@@ -99,6 +99,13 @@ HRESULT CRigidBodyComponent::Init(void)
 	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
 	if (pBodyInterface == nullptr) return E_FAIL;
 
+	// 親がいる物は親に動かされるので、物理で動かせない
+	if (m_pTransform->GetParent() && m_desc.motion == MOTION_DYNAMIC)
+	{
+		OutputDebugStringA("[CRigidBodyComponent] 親がいるオブジェクトに MOTION_DYNAMIC は付けられません\n");
+		return E_FAIL;
+	}
+
 	// モデルの大きさに合わせる指定なら、ここで計算する
 	if (m_desc.shape.isFitModel)
 	{
@@ -120,8 +127,8 @@ HRESULT CRigidBodyComponent::Init(void)
 
 	JPH::BodyCreationSettings settings(
 		pShape.GetPtr(),
-		JoltConverter::ToJoltPos(m_pTransform->GetPos()),
-		JoltConverter::ToJolt(m_pTransform->GetParameter().quaternion),
+		JoltConverter::ToJoltPos(m_pTransform->GetWorldPos()),
+		JoltConverter::ToJolt(m_pTransform->GetWorldQuaternion()),
 		ToMotionType(m_desc.motion),
 		layer);
 
@@ -174,7 +181,7 @@ void CRigidBodyComponent::Uninit(void)
 	m_pTransform = nullptr;
 }
 //=========================================================
-// 更新処理 ( 物理の結果 → 空間情報 )
+// 更新処理
 //=========================================================
 void CRigidBodyComponent::Update(void)
 {
@@ -189,11 +196,12 @@ void CRigidBodyComponent::Update(void)
 	pBodyInterface->GetPositionAndRotation(m_bodyID, pos, rot);
 
 	// 1フレーム前の位置は残したまま更新する
-	m_pTransform->SetPosition(JoltConverter::ToD3DX(pos), false);
-	m_pTransform->SetQuaternion(JoltConverter::ToD3DX(rot));
+	// 後から親が付いた時のためにワールドで渡す
+	m_pTransform->SetWorldPosition(JoltConverter::ToD3DX(pos), false);
+	m_pTransform->SetWorldQuaternion(JoltConverter::ToD3DX(rot));
 }
 //=========================================================
-// 更新後の処理 ( 空間情報 → 物理 )
+// 更新後の処理
 //=========================================================
 void CRigidBodyComponent::PostUpdate(void)
 {
@@ -205,8 +213,8 @@ void CRigidBodyComponent::PostUpdate(void)
 
 	pBodyInterface->MoveKinematic(
 		m_bodyID,
-		JoltConverter::ToJoltPos(m_pTransform->GetPos()),
-		JoltConverter::ToJolt(m_pTransform->GetParameter().quaternion),
+		JoltConverter::ToJoltPos(m_pTransform->GetWorldPos()),
+		JoltConverter::ToJolt(m_pTransform->GetWorldQuaternion()),
 		RIGIDBODYINFO::KinematicDeltaTime);
 }
 //=========================================================
@@ -214,7 +222,7 @@ void CRigidBodyComponent::PostUpdate(void)
 //=========================================================
 void CRigidBodyComponent::SetPosition(const D3DXVECTOR3& pos)
 {
-	if (m_pTransform) m_pTransform->SetPosition(pos);
+	if (m_pTransform) m_pTransform->SetWorldPosition(pos);
 
 	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
 	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return;
@@ -222,7 +230,7 @@ void CRigidBodyComponent::SetPosition(const D3DXVECTOR3& pos)
 	pBodyInterface->SetPositionAndRotation(
 		m_bodyID,
 		JoltConverter::ToJoltPos(pos),
-		JoltConverter::ToJolt(m_pTransform ? m_pTransform->GetParameter().quaternion : QUATERNION_NULL),
+		JoltConverter::ToJolt(m_pTransform ? m_pTransform->GetWorldQuaternion() : QUATERNION_NULL),
 		JPH::EActivation::Activate);
 }
 //=========================================================

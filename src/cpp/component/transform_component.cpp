@@ -10,6 +10,8 @@
 //*********************************************************
 #include "component/transform_component.h"
 
+#include <algorithm>
+
 //=========================================================
 // コンストラクタ
 //=========================================================
@@ -30,7 +32,9 @@ CTransformComponent::CTransformComponent(const D3DXVECTOR3& pos, const D3DXVECTO
 // コンストラクタ
 //=========================================================
 CTransformComponent::CTransformComponent(const D3DXVECTOR3& pos, const D3DXQUATERNION& quat, const D3DXVECTOR3& scale) : CComponent(),
-m_param{}
+m_param{},
+m_pParent(nullptr),
+m_children{}
 {
 	m_param.pos = pos;
 	m_param.oldPos = pos;
@@ -43,6 +47,8 @@ m_param{}
 //=========================================================
 CTransformComponent::~CTransformComponent()
 {
+	// 消えた後に親や子から触られないようにする
+	DetachAll();
 
 }
 //=========================================================
@@ -60,6 +66,7 @@ HRESULT CTransformComponent::Init(void)
 //=========================================================
 void CTransformComponent::Uninit(void)
 {
+	DetachAll();
 
 }
 //=========================================================
@@ -172,4 +179,138 @@ void CTransformComponent::UpdateMatrix(void)
 
 	// 拡大縮小 → オフセット回転 → オフセット移動 → 回転 → 移動
 	m_param.mtxWorld = mtxScale * mtxOffsetRot * mtxOffsetTrans * m_param.mtxRotation * mtxTrans;
+
+	// 親がいれば親の行列を掛ける
+	if (m_pParent)
+	{
+		m_param.mtxWorld = m_param.mtxWorld * m_pParent->GetMtx();
+	}
+}
+//=========================================================
+// 親の設定
+//=========================================================
+bool CTransformComponent::SetParent(CTransformComponent* pParent, bool isKeepWorld)
+{
+	if (pParent == m_pParent) return true;
+
+	// 自分や自分の子孫を親にすると循環する
+	if (pParent == this || (pParent && pParent->IsAncestor(this))) return false;
+
+	// 付け替える前のワールドの位置・向き
+	const D3DXVECTOR3 worldPos = GetWorldPos();
+	const D3DXQUATERNION worldQuat = GetWorldQuaternion();
+
+	// 今の親から外す
+	if (m_pParent)
+	{
+		auto& siblings = m_pParent->m_children;
+		siblings.erase(std::remove(siblings.begin(), siblings.end(), this), siblings.end());
+	}
+
+	// 新しい親に付ける
+	m_pParent = pParent;
+	if (m_pParent) m_pParent->m_children.push_back(this);
+
+	// ワールドを保つなら親から見た値に直す
+	if (isKeepWorld)
+	{
+		SetWorldPosition(worldPos);
+		SetWorldQuaternion(worldQuat);
+	}
+
+	UpdateMatrix();
+	return true;
+}
+//=========================================================
+// ワールドの位置 ( オフセットは含まない )
+//=========================================================
+D3DXVECTOR3 CTransformComponent::GetWorldPos(void) const
+{
+	if (m_pParent == nullptr) return m_param.pos;
+
+	D3DXVECTOR3 worldPos;
+	D3DXVec3TransformCoord(&worldPos, &m_param.pos, &m_pParent->GetMtx());
+	return worldPos;
+}
+//=========================================================
+// ワールドの向き
+//=========================================================
+D3DXQUATERNION CTransformComponent::GetWorldQuaternion(void) const
+{
+	if (m_pParent == nullptr) return m_param.quaternion;
+
+	// 自分の向き → 親の向き の順に回す
+	const D3DXQUATERNION parentQuat = m_pParent->GetWorldQuaternion();
+	D3DXQUATERNION worldQuat;
+	D3DXQuaternionMultiply(&worldQuat, &m_param.quaternion, &parentQuat);
+	return worldQuat;
+}
+//=========================================================
+// ワールドの位置で設定
+//=========================================================
+void CTransformComponent::SetWorldPosition(const D3DXVECTOR3& pos, bool ResetVelocity)
+{
+	if (m_pParent == nullptr)
+	{
+		SetPosition(pos, ResetVelocity);
+		return;
+	}
+
+	// 親の行列の逆で親から見た位置に直す
+	D3DXMATRIX mtxInv;
+	D3DXMatrixInverse(&mtxInv, nullptr, &m_pParent->GetMtx());
+
+	D3DXVECTOR3 localPos;
+	D3DXVec3TransformCoord(&localPos, &pos, &mtxInv);
+	SetPosition(localPos, ResetVelocity);
+}
+//=========================================================
+// ワールドの向きで設定
+//=========================================================
+void CTransformComponent::SetWorldQuaternion(const D3DXQUATERNION& quat)
+{
+	if (m_pParent == nullptr)
+	{
+		SetQuaternion(quat);
+		return;
+	}
+
+	// 親の向きを打ち消す
+	const D3DXQUATERNION parentQuat = m_pParent->GetWorldQuaternion();
+	const D3DXQUATERNION parentInv(-parentQuat.x, -parentQuat.y, -parentQuat.z, parentQuat.w);
+
+	D3DXQUATERNION localQuat;
+	D3DXQuaternionMultiply(&localQuat, &quat, &parentInv);
+	SetQuaternion(localQuat);
+}
+//=========================================================
+// 自分の親以上にいるか
+//=========================================================
+bool CTransformComponent::IsAncestor(const CTransformComponent* pTransform) const
+{
+	for (const CTransformComponent* pParent = m_pParent; pParent != nullptr; pParent = pParent->m_pParent)
+	{
+		if (pParent == pTransform) return true;
+	}
+	return false;
+}
+//=========================================================
+// 親子関係を全部切る
+//=========================================================
+void CTransformComponent::DetachAll(void)
+{
+	// 親から外す
+	if (m_pParent)
+	{
+		auto& siblings = m_pParent->m_children;
+		siblings.erase(std::remove(siblings.begin(), siblings.end(), this), siblings.end());
+		m_pParent = nullptr;
+	}
+
+	// 子は親無しにする
+	for (CTransformComponent* pChild : m_children)
+	{
+		if (pChild) pChild->m_pParent = nullptr;
+	}
+	m_children.clear();
 }

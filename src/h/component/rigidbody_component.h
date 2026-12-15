@@ -51,7 +51,7 @@ public:
 		float fFriction = 0.5f;							// 摩擦
 		float fRestitution = 0.0f;						// 反発
 		float fGravityFactor = 1.0f;					// 重力の倍率
-		bool isTrigger = false;							// true で押し返さず通知だけする
+		bool isTrigger = false;							// trueで押し返さず通知だけする
 		bool isAllowSleep = true;						// 止まったら眠らせるか
 		bool isStartActive = true;						// 起きた状態で始めるか
 		PhysicsGroup::Type group = PhysicsGroup::GROUP_DEFAULT;	// 自分のグループ ( GROUP_ )
@@ -67,7 +67,7 @@ public:
 	void PostUpdate(void) override;
 	void Draw(void) override;
 
-	void SetPosition(const D3DXVECTOR3& pos);				// 位置を直接変える
+	void SetPosition(const D3DXVECTOR3& pos);				// 位置を直接変える ( ワールド )
 	void SetLinearVelocity(const D3DXVECTOR3& velocity);	// 速度の設定
 	D3DXVECTOR3 GetLinearVelocity(void) const;				// 速度の取得
 	void AddForce(const D3DXVECTOR3& force);				// 力を加える

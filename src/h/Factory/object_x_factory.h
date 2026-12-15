@@ -42,7 +42,7 @@ namespace ObjectXFactory
 	/// <param name="scale">拡大率</param>
 	/// <param name="pModelName">モデルのファイル名</param>
 	/// <param name="motion">動き方</param>
-	/// <param name="shapeType">当たり判定の形 ( モデルの大きさに自動で合わせる )</param>
+	/// <param name="shapeType">当たり判定の形</param>
 	/// <param name="col">モデル全体に掛ける色</param>
 	/// <param name="priority">描画番号</param>
 	/// <returns>生成したオブジェクト</returns>

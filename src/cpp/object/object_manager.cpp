@@ -67,7 +67,11 @@ void CObjectManager::Uninit(void)
 				pObject->Uninit();
 			}
 		}
+	}
 
+	// その後でまとめて破棄 ( 別のリストのオブジェクトを触る終了処理があっても大丈夫なように )
+	for (auto& list : m_ObjectList)
+	{
 		list.clear();
 	}
 }

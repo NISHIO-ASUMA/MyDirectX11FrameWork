@@ -150,6 +150,7 @@
     <ClCompile Include="src\cpp\component\collision_test_component.cpp" />
     <ClCompile Include="src\cpp\component\component.cpp" />
     <ClCompile Include="src\cpp\component\model_x_component.cpp" />
+    <ClCompile Include="src\cpp\component\motion_component.cpp" />
     <ClCompile Include="src\cpp\component\polygon_2d_component.cpp" />
     <ClCompile Include="src\cpp\component\polygon_3d_component.cpp" />
     <ClCompile Include="src\cpp\component\rigidbody_component.cpp" />
@@ -161,6 +162,7 @@
     <ClCompile Include="src\cpp\core\light.cpp" />
     <ClCompile Include="src\cpp\core\manager.cpp" />
     <ClCompile Include="src\cpp\core\modelxload.cpp" />
+    <ClCompile Include="src\cpp\core\motion_load.cpp" />
     <ClCompile Include="src\cpp\core\pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">pch.h</PrecompiledHeaderFile>
@@ -170,10 +172,12 @@
     <ClCompile Include="src\cpp\core\renderer.cpp" />
     <ClCompile Include="src\cpp\core\shader.cpp" />
     <ClCompile Include="src\cpp\core\texture.cpp" />
+    <ClCompile Include="src\cpp\Factory\charactor_factory.cpp" />
     <ClCompile Include="src\cpp\Factory\object_2d_factory.cpp" />
     <ClCompile Include="src\cpp\Factory\object_3d_factory.cpp" />
     <ClCompile Include="src\cpp\Factory\object_x_factory.cpp" />
     <ClCompile Include="src\cpp\manager\model_manager.cpp" />
+    <ClCompile Include="src\cpp\manager\motion_manager.cpp" />
     <ClCompile Include="src\cpp\math\convertmath.cpp" />
     <ClCompile Include="src\cpp\object\game_object.cpp" />
     <ClCompile Include="src\cpp\object\object_manager.cpp" />
@@ -192,6 +196,7 @@
     <ClInclude Include="src\h\component\collision_test_component.h" />
     <ClInclude Include="src\h\component\component.h" />
     <ClInclude Include="src\h\component\model_x_component.h" />
+    <ClInclude Include="src\h\component\motion_component.h" />
     <ClInclude Include="src\h\component\polygon_2d_component.h" />
     <ClInclude Include="src\h\component\polygon_3d_component.h" />
     <ClInclude Include="src\h\component\rigidbody_component.h" />
@@ -203,14 +208,17 @@
     <ClInclude Include="src\h\core\light.h" />
     <ClInclude Include="src\h\core\manager.h" />
     <ClInclude Include="src\h\core\modelxload.h" />
+    <ClInclude Include="src\h\core\motion_load.h" />
     <ClInclude Include="src\h\core\pch.h" />
     <ClInclude Include="src\h\core\renderer.h" />
     <ClInclude Include="src\h\core\shader.h" />
     <ClInclude Include="src\h\core\texture.h" />
+    <ClInclude Include="src\h\Factory\charactor_factory.h" />
     <ClInclude Include="src\h\Factory\object_2d_factory.h" />
     <ClInclude Include="src\h\Factory\object_3d_factory.h" />
     <ClInclude Include="src\h\Factory\object_x_factory.h" />
     <ClInclude Include="src\h\manager\model_manager.h" />
+    <ClInclude Include="src\h\manager\motion_manager.h" />
     <ClInclude Include="src\h\math\convertmath.h" />
     <ClInclude Include="src\h\object\game_object.h" />
     <ClInclude Include="src\h\object\object_manager.h" />

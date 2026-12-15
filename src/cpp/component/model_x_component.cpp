@@ -52,6 +52,7 @@ CModelXComponent::~CModelXComponent()
 //=========================================================
 HRESULT CModelXComponent::Init(void)
 {
+	// デバイスの取得
 	ID3D11Device* pDevice = CManager::GetInstance()->GetRenderer()->GetDevice();
 
 	// ワールド行列の定数バッファの生成
@@ -60,6 +61,7 @@ HRESULT CModelXComponent::Init(void)
 	worldDesc.Usage = D3D11_USAGE_DEFAULT;
 	worldDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
 
+	// ワールド行列のバッファの生成
 	if (FAILED(pDevice->CreateBuffer(&worldDesc, nullptr, &m_pWorldBuffer))) return E_FAIL;
 
 	// モデルの登録

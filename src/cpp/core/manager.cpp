@@ -18,6 +18,7 @@
 #include "core/camera.h"
 #include "core/texture.h"
 #include "manager/model_manager.h"
+#include "manager/motion_manager.h"
 #include "core/light.h"
 #include "core/input.h"
 #include "scene/title.h"
@@ -41,6 +42,7 @@ CManager::CManager() : m_pRenderer(nullptr),
 m_pCamera(nullptr),
 m_pTexture(nullptr),
 m_pModelManager(nullptr),
+m_pMotionManager(nullptr),
 m_pLight(nullptr),
 m_pInputKeyboard(nullptr),
 m_pJoyPad(nullptr),
@@ -127,6 +129,13 @@ HRESULT CManager::Init(HINSTANCE hInstance, HWND hWnd, BOOL bWindow)
 		return E_FAIL;
 	}
 
+	// モーション管理クラスの生成
+	m_pMotionManager = std::make_unique<CMotionManager>();
+	if (FAILED(m_pMotionManager->Init()))
+	{
+		return E_FAIL;
+	}
+
 	// 物理世界の生成
 	m_pPhysicsWorld = std::make_unique<CPhysicsWorld>();
 	if (FAILED(m_pPhysicsWorld->Init(MANAGERINFO::Gravity)))
@@ -191,6 +200,13 @@ void CManager::Uninit(void)
 	{
 		m_pPhysicsWorld->Uninit();
 		m_pPhysicsWorld.reset();
+	}
+
+	// モーション管理クラスの破棄
+	if (m_pMotionManager)
+	{
+		m_pMotionManager->Uninit();
+		m_pMotionManager.reset();
 	}
 
 	// モデル管理クラスの破棄

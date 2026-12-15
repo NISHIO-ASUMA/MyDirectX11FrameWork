@@ -50,6 +50,7 @@ CGameObject* ObjectXFactory::CreatePhysicsModel(const D3DXVECTOR3& pos, const D3
 
 	// „‘Ì‚Ìƒpƒ‰ƒ[ƒ^İ’è
 	CRigidBodyComponent::Desc rbparam;
+	rbparam.fFriction = 1.0f;
 	rbparam.group = PhysicsGroup::GROUP_MAPOBJECT;
 	rbparam.mask = PhysicsGroup::MASK_ALL;
 	rbparam.shape = ColliderShape::FitModel(shapeType);

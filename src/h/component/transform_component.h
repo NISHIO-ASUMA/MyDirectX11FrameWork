@@ -93,6 +93,33 @@ public:
 
 	void UpdateMatrix(void);	// 行列の計算
 
+	//*************************
+	// 親子関係
+	// 親がいる時、pos と quaternion は親から見た値になる
+	//*************************
+
+	/// <summary>
+	/// 親の設定 ( nullptr で解除 )
+	/// </summary>
+	/// <param name="pParent">親の空間情報</param>
+	/// <param name="isKeepWorld">true なら今のワールドの位置・向きを保ったまま付け替える</param>
+	/// <returns>親子が循環する時は false</returns>
+	bool SetParent(CTransformComponent* pParent, bool isKeepWorld = false);
+
+	CTransformComponent* GetParent(void) const { return m_pParent; }							// 親の取得
+	const std::vector<CTransformComponent*>& GetChildren(void) const { return m_children; }	// 子の取得
+
+	D3DXVECTOR3 GetWorldPos(void) const;					// ワールドの位置
+	D3DXQUATERNION GetWorldQuaternion(void) const;			// ワールドの向き
+	void SetWorldPosition(const D3DXVECTOR3& pos, bool ResetVelocity = true);	// ワールドの位置で設定
+	void SetWorldQuaternion(const D3DXQUATERNION& quat);	// ワールドの向きで設定
+
 private:
-	Param m_param;	// 空間情報パラメータ
+
+	bool IsAncestor(const CTransformComponent* pTransform) const;	// 自分の親以上にいるか
+	void DetachAll(void);											// 親子関係を全部切る
+
+	Param m_param;								// 空間情報パラメータ
+	CTransformComponent* m_pParent;				// 親 ( 持ち主ではない )
+	std::vector<CTransformComponent*> m_children;	// 子
 };

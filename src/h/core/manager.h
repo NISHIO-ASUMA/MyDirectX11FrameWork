@@ -22,6 +22,7 @@ class CRenderer;
 class CCamera;
 class CTexture;
 class CModelManager;
+class CMotionManager;
 class CLight;
 class CInputKeyboard;
 class CJoyPad;
@@ -45,6 +46,7 @@ public:
 	CCamera* GetCamera(void) const { return m_pCamera.get(); }			// カメラクラスの取得
 	CTexture* GetTexture(void) const { return m_pTexture.get(); }		// テクスチャクラスの取得
 	CModelManager* GetModelManager(void) const { return m_pModelManager.get(); }	// モデル管理クラスの取得
+	CMotionManager* GetMotionManager(void) const { return m_pMotionManager.get(); }	// モーション管理クラスの取得
 	CLight* GetLight(void) const { return m_pLight.get(); }				// ライトクラスの取得
 	CInputKeyboard* GetInputKeyboard(void) const { return m_pInputKeyboard.get(); }	// キーボードの取得
 	CJoyPad* GetJoyPad(void) const { return m_pJoyPad.get(); }						// ゲームパッドの取得
@@ -73,6 +75,7 @@ private:
 	std::unique_ptr<CCamera> m_pCamera;		// カメラクラス
 	std::unique_ptr<CTexture> m_pTexture;	// テクスチャクラス
 	std::unique_ptr<CModelManager> m_pModelManager;		// モデル管理クラス
+	std::unique_ptr<CMotionManager> m_pMotionManager;	// モーション管理クラス
 	std::unique_ptr<CLight> m_pLight;		// ライトクラス
 	std::unique_ptr<CInputKeyboard> m_pInputKeyboard;	// キーボードクラス
 	std::unique_ptr<CJoyPad> m_pJoyPad;					// ゲームパッドクラス
