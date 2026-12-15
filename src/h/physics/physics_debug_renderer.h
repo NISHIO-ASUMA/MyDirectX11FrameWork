@@ -27,7 +27,7 @@ namespace PhysicsDebugColor
 }
 
 //*********************************************************
-// 物理のデバッグ描画クラスを定義 ( 線をためて最後にまとめて描く )
+// 物理のデバッグ描画クラスを定義
 //*********************************************************
 class CPhysicsDebugRenderer final
 {
@@ -63,7 +63,7 @@ private:
 
 	HRESULT CreateVertexBuffer(UINT nNumVertex);
 
-	// 円 ( 中心 + 軸2本で決まる面に描く。fStart～fEnd は角度 )
+	// 円
 	void AddArc(const D3DXMATRIX& mtx, const D3DXVECTOR3& center, const D3DXVECTOR3& axis1, const D3DXVECTOR3& axis2,
 		float fRadius, float fStart, float fEnd, const D3DXCOLOR& col);
 

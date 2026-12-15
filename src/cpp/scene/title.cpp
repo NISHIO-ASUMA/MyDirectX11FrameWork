@@ -47,11 +47,11 @@ CTitle::~CTitle()
 //=========================================================
 HRESULT CTitle::Init(void)
 {
-	// 床の生成
+	// 3Dポリゴンの床の生成
 	Object3DFactory::CreatePhysicsPolygon(VECTOR3_NULL, VECTOR3_NULL, D3DXVECTOR2(300.0f, 300.0f), COLOR_WHITE, "Select4P.jpg");
 
-	// 検証 : 落ちてくるドアを生成
-	ObjectXFactory::CreatePhysicsModel(D3DXVECTOR3(0.0f, 200.0f, 0.0f), D3DXVECTOR3(0.4f, 0.0f, 0.6f), INITSCALE, "Door.x");
+	// 落ちてくるドアを生成
+	ObjectXFactory::CreatePhysicsModel(D3DXVECTOR3(0.0f, 200.0f, 0.0f), D3DXVECTOR3(0.4f, 0.0f, 0.6f), INITSCALE, "MapObject/Door.x");
 
 	return S_OK;
 }
