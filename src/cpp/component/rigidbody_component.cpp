@@ -138,6 +138,12 @@ HRESULT CRigidBodyComponent::Init(void)
 	settings.mIsSensor = m_desc.isTrigger;
 	settings.mAllowSleeping = m_desc.isAllowSleep;
 
+	// ‰ñ“]‚ğ~‚ß‚é ( ˆÚ“®‚¾‚¯‹–‚· )
+	if (m_desc.isLockRotation && m_desc.motion == MOTION_DYNAMIC)
+	{
+		settings.mAllowedDOFs = JPH::EAllowedDOFs::TranslationX | JPH::EAllowedDOFs::TranslationY | JPH::EAllowedDOFs::TranslationZ;
+	}
+
 	// “–‚½‚Á‚½‚É‚¿å‚ğ’H‚ê‚é‚æ‚¤‚É‚µ‚Ä‚¨‚­
 	settings.mUserData = reinterpret_cast<JPH::uint64>(GetOwner());
 

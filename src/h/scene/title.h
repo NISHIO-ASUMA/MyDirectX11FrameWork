@@ -16,6 +16,11 @@
 #include "scene/scene.h"
 
 //*********************************************************
+// 前方宣言
+//*********************************************************
+class CGameObject;
+
+//*********************************************************
 // タイトルシーンクラスを定義
 //*********************************************************
 class CTitle final : public CScene
@@ -29,4 +34,8 @@ public:
 	void Uninit(void) override;
 	void Update(void) override;
 	void Draw(void) override;
+
+private:
+
+	CGameObject* m_pCharactor;	// モーション確認用のキャラクター
 };

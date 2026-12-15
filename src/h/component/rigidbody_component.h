@@ -54,6 +54,7 @@ public:
 		bool isTrigger = false;							// trueで押し返さず通知だけする
 		bool isAllowSleep = true;						// 止まったら眠らせるか
 		bool isStartActive = true;						// 起きた状態で始めるか
+		bool isLockRotation = false;					// trueで回転しない ( キャラクター向け・DYNAMIC のみ )
 		PhysicsGroup::Type group = PhysicsGroup::GROUP_DEFAULT;	// 自分のグループ ( GROUP_ )
 		PhysicsGroup::Type mask = PhysicsGroup::MASK_ALL;		// 当たる相手 ( MASK_ か GROUP_ の組み合わせ )
 	};
