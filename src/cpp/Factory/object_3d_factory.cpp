@@ -22,14 +22,14 @@ CGameObject* Object3DFactory::CreatePolygon(const D3DXVECTOR3& pos, const D3DXVE
 	CGameObject* pObject = CObjectManager::GetInstance()->CreateObject(priority);
 	if (pObject == nullptr) return nullptr;
 
-	// 空間情報
+	// 空間情報コンポーネントの追加
 	if (pObject->AddComponent<CTransformComponent>(pos, rot) == nullptr)
 	{
 		pObject->SetDeath();
 		return nullptr;
 	}
 
-	// 3Dポリゴン
+	// 3Dポリゴンコンポーネントの追加
 	if (pObject->AddComponent<CPolygon3DComponent>(size, col, pTexName) == nullptr)
 	{
 		pObject->SetDeath();
@@ -44,7 +44,7 @@ CGameObject* Object3DFactory::CreatePolygon(const D3DXVECTOR3& pos, const D3DXVE
 CGameObject* Object3DFactory::CreatePhysicsPolygon(const D3DXVECTOR3& pos, const D3DXVECTOR3& rot, const D3DXVECTOR2& size,
 	const D3DXCOLOR& col, const char* pTexName, CGameObject::PRIORITY priority)
 {
-	// 見た目
+	// シンプル関数から必要情報を生成
 	CGameObject* pObject = CreatePolygon(pos, rot, size, col, pTexName, priority);
 	if (pObject == nullptr) return nullptr;
 
@@ -53,7 +53,7 @@ CGameObject* Object3DFactory::CreatePhysicsPolygon(const D3DXVECTOR3& pos, const
 	floorDesc.fFriction = 1.0f;
 	floorDesc.group = PhysicsGroup::GROUP_GROUND;
 	floorDesc.mask = PhysicsGroup::MASK_ALL;
-	floorDesc.shape = ColliderShape::Box(D3DXVECTOR3(150.0f, 0.5f, 150.0f));
+	floorDesc.shape = ColliderShape::Box(D3DXVECTOR3(size.x * 0.5f, 0.5f, size.y * 0.5f));
 	floorDesc.motion = CRigidBodyComponent::MOTION_STATIC;
 
 	// 剛体の生成

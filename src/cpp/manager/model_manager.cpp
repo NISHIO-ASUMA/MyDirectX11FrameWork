@@ -15,6 +15,8 @@
 //*********************************************************
 #include "core/manager.h"
 #include "core/texture.h"
+#include <map>
+#include <tuple>
 
 //=========================================================
 // コンストラクタ
@@ -81,6 +83,9 @@ int CModelManager::Register(const char* pFileName)
 
 	// 頂点とインデックスバッファの生成
 	if (FAILED(CreateBuffers(load, data))) return -1;
+
+	// 当たり判定用のデータ
+	CreateCollisionData(load, data);
 
 	data.Materials = std::move(load.Materials);
 	data.Subsets = std::move(load.Subsets);
@@ -158,4 +163,58 @@ HRESULT CModelManager::CreateBuffers(const CModelXLoad::MODEL_DATA& load, MODEL_
 	if (FAILED(m_pDevice->CreateBuffer(&idxDesc, &idxData, &data.pIdxBuffer))) return E_FAIL;
 
 	return S_OK;
+}
+//=========================================================
+// 当たり判定用のデータを作る
+//=========================================================
+void CModelManager::CreateCollisionData(const CModelXLoad::MODEL_DATA& load, MODEL_DATA& data)
+{
+	std::map<std::tuple<float, float, float>, UINT> mapIdx;
+	std::vector<UINT> remap(load.Vertices.size());
+
+	// 配列クリア
+	data.CollisionVertices.clear();
+	data.CollisionIndices.clear();
+
+	for (int nCnt = 0; nCnt < load.Vertices.size(); nCnt++)
+	{
+		const D3DXVECTOR3& pos = load.Vertices[nCnt].pos;
+		const auto key = std::make_tuple(pos.x, pos.y, pos.z);
+
+		auto itr = mapIdx.find(key);
+		if (itr == mapIdx.end())
+		{
+			const UINT nNewIdx = static_cast<UINT>(data.CollisionVertices.size());
+			mapIdx.emplace(key, nNewIdx);
+			data.CollisionVertices.push_back(pos);
+			remap[nCnt] = nNewIdx;
+		}
+		else
+		{
+			remap[nCnt] = itr->second;
+		}
+	}
+
+	// 三角形ごとに詰め直す
+	const size_t nNumVtx = load.Vertices.size();
+	data.CollisionIndices.reserve(load.Indices.size());
+
+	for (size_t nCnt = 0; nCnt + 2 < load.Indices.size(); nCnt += 3)
+	{
+		const UINT i0 = load.Indices[nCnt];
+		const UINT i1 = load.Indices[nCnt + 1];
+		const UINT i2 = load.Indices[nCnt + 2];
+		if (i0 >= nNumVtx || i1 >= nNumVtx || i2 >= nNumVtx) continue;
+
+		const UINT n0 = remap[i0];
+		const UINT n1 = remap[i1];
+		const UINT n2 = remap[i2];
+
+		// つぶれた三角形は入れない
+		if (n0 == n1 || n1 == n2 || n0 == n2) continue;
+
+		data.CollisionIndices.push_back(n0);
+		data.CollisionIndices.push_back(n1);
+		data.CollisionIndices.push_back(n2);
+	}
 }

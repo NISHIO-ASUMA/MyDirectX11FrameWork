@@ -69,7 +69,11 @@ public:
 	void Draw(void) override;
 
 	void SetPosition(const D3DXVECTOR3& pos);				// 位置を直接変える ( ワールド )
+	void SetRotation(const D3DXQUATERNION& rot);			// 向きを直接変える ( ワールド )
+	void SetRotationY(float fAngle);						// Y軸の向きだけにする ( キャラクター向け )
 	void SetLinearVelocity(const D3DXVECTOR3& velocity);	// 速度の設定
+	void SetHorizontalVelocity(const D3DXVECTOR3& velocity);	// 横 ( XZ ) の速度だけ変える ( 縦は今のまま )
+	void SetVerticalVelocity(float fVelocityY);				// 縦 ( Y ) の速度だけ変える ( 横は今のまま )
 	D3DXVECTOR3 GetLinearVelocity(void) const;				// 速度の取得
 	void AddForce(const D3DXVECTOR3& force);				// 力を加える
 	void AddImpulse(const D3DXVECTOR3& impulse);			// 衝撃を加える
@@ -115,4 +119,5 @@ private:
 	Desc m_desc;							// 生成時の設定
 	JPH::BodyID m_bodyID;					// 物理世界での剛体ID
 	CTransformComponent* m_pTransform;		// 同期する空間情報
+	bool m_isWasActive;						// 前のフレームで起きていたか
 };

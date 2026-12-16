@@ -101,6 +101,7 @@ private:
 	std::vector<PART> m_parts;		// パーツ
 	std::vector<POSE> m_pose;		// 今の姿勢
 	std::vector<POSE> m_blendFrom;	// ブレンド開始時の姿勢
+	std::vector<POSE> m_calcPose;	// 計算用 ( 毎フレーム作り直さないように使い回す )
 
 	int m_nType;			// 今のモーション番号
 	int m_nKey;				// 今のキー番号

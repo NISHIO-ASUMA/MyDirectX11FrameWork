@@ -22,6 +22,8 @@
 #include "scene/fade.h"
 #include "core/debugproc.h"
 #include "physics/physics_debug_renderer.h"
+#include "core/instancing_renderer.h"
+#include "utility/profiler.h"
 
 //*********************************************************
 // 定数名前空間宣言
@@ -196,8 +198,14 @@ void CRenderer::Draw(void)
 	// 3D描画用シェーダーをセット
 	m_pShader3D->Set(m_pContext.Get());
 
-	// 全オブジェクト描画処理
-	CObjectManager::GetInstance()->Draw();
+	// インスタンシングの描いた数を数え直す
+	CInstancingRenderer::GetInstance()->BeginFrame();
+
+	// 全オブジェクト描画処理 ( インスタンシングも描画番号ごとにここで描く )
+	{
+		CProfiler::CScope scope("オブジェクト描画");
+		CObjectManager::GetInstance()->Draw();
+	}
 
 	// 当たり判定の形を描画 ( オブジェクトの描画中にためた線 )
 	CPhysicsDebugRenderer::GetInstance()->Draw();
@@ -213,8 +221,11 @@ void CRenderer::Draw(void)
 	// デバッグ表示
 	CDebugproc::GetInstance()->Draw(0, 0);
 
-	// 描画終了
-	EndRender();
+	// 描画終了 ( 垂直同期の待ちも含む )
+	{
+		CProfiler::CScope scope("Present");
+		EndRender();
+	}
 }
 //=========================================================
 // 描画開始処理

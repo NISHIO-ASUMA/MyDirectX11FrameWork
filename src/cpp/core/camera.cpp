@@ -98,7 +98,6 @@ void CCamera::Uninit(void)
 //=========================================================
 void CCamera::Update(void)
 {
-#ifdef _DEBUG
 	// マウスでのカメラ操作
 	CInputMouse* pMouse = CManager::GetInstance()->GetMouse();
 	if (pMouse)
@@ -106,7 +105,6 @@ void CCamera::Update(void)
 		MouseView(pMouse);
 		WheelMouse(pMouse->GetWheel());
 	}
-#endif // _DEBUG
 
 	// 角度の正規化
 	if (m_Camera.rot.y > D3DX_PI)

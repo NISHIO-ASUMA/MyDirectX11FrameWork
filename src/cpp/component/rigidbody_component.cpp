@@ -16,6 +16,7 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Body/Body.h>
+
 #include "core/manager.h"
 #include "physics/physics_world.h"
 #include "physics/physics_layer.h"
@@ -67,6 +68,33 @@ namespace
 		default:									return JPH::EMotionType::Dynamic;
 		}
 	}
+
+	// 形の三角形を線で描く ( メッシュ・凸包用 )
+	void DrawShapeTriangles(CPhysicsDebugRenderer* pDebug, const JPH::RefConst<JPH::Shape>& pShape, JPH::RVec3Arg centerOfMass, JPH::QuatArg rot, const D3DXCOLOR& col)
+	{
+		if (pShape == nullptr) return;
+
+		constexpr int MAX_TRIANGLE = JPH::Shape::cGetTrianglesMinTrianglesRequested * 2;
+
+		JPH::Shape::GetTrianglesContext context;
+		pShape->GetTrianglesStart(context, JPH::AABox::sBiggest(), JPH::Vec3(centerOfMass), rot, JPH::Vec3::sOne());
+
+		JPH::Float3 vertices[MAX_TRIANGLE * 3];
+		int nNumTriangle = 0;
+		while ((nNumTriangle = pShape->GetTrianglesNext(context, MAX_TRIANGLE, vertices)) > 0)
+		{
+			for (int nCnt = 0; nCnt < nNumTriangle; nCnt++)
+			{
+				const D3DXVECTOR3 v0(vertices[nCnt * 3].x, vertices[nCnt * 3].y, vertices[nCnt * 3].z);
+				const D3DXVECTOR3 v1(vertices[nCnt * 3 + 1].x, vertices[nCnt * 3 + 1].y, vertices[nCnt * 3 + 1].z);
+				const D3DXVECTOR3 v2(vertices[nCnt * 3 + 2].x, vertices[nCnt * 3 + 2].y, vertices[nCnt * 3 + 2].z);
+
+				pDebug->AddLine(v0, v1, col);
+				pDebug->AddLine(v1, v2, col);
+				pDebug->AddLine(v2, v0, col);
+			}
+		}
+	}
 }
 
 //=========================================================
@@ -75,7 +103,8 @@ namespace
 CRigidBodyComponent::CRigidBodyComponent(const Desc& desc) : CComponent(),
 m_desc(desc),
 m_bodyID(),
-m_pTransform(nullptr)
+m_pTransform(nullptr),
+m_isWasActive(true)
 {
 	// 空間情報の更新より先に物理の結果を反映する
 	SetPriority(PRIORITY_PRETRANSFORM);
@@ -115,7 +144,29 @@ HRESULT CRigidBodyComponent::Init(void)
 		const CModelManager::MODEL_DATA* pData = CManager::GetInstance()->GetModelManager()->GetData(pModel->GetModelIdx());
 		if (pData == nullptr) return E_FAIL;
 
-		m_desc.shape = ColliderShape::FromBounds(m_desc.shape.type, pData->VtxMin, pData->VtxMax, m_pTransform->GetParameter().scale);
+		const D3DXVECTOR3& scale = m_pTransform->GetParameter().scale;
+
+		switch (m_desc.shape.type)
+		{
+		case ColliderShape::TYPE_MESH:
+			m_desc.shape = ColliderShape::Mesh(pModel->GetModelIdx(), scale);
+			break;
+
+		case ColliderShape::TYPE_CONVEX:
+			m_desc.shape = ColliderShape::Convex(pModel->GetModelIdx(), scale);
+			break;
+
+		default:
+			m_desc.shape = ColliderShape::FromBounds(m_desc.shape.type, pData->VtxMin, pData->VtxMax, scale);
+			break;
+		}
+	}
+
+	// 三角形そのままの形は動く剛体には使えない
+	if (m_desc.shape.type == ColliderShape::TYPE_MESH && m_desc.motion == MOTION_DYNAMIC)
+	{
+		OutputDebugStringA("[CRigidBodyComponent] TYPE_MESH は MOTION_DYNAMIC に使えません ( TYPE_CONVEX を使ってください )\n");
+		return E_FAIL;
 	}
 
 	// 形の生成
@@ -137,6 +188,9 @@ HRESULT CRigidBodyComponent::Init(void)
 	settings.mGravityFactor = m_desc.fGravityFactor;
 	settings.mIsSensor = m_desc.isTrigger;
 	settings.mAllowSleeping = m_desc.isAllowSleep;
+
+	// 最大の速さもメートル単位なので合わせる ( そのままだと落下が秒速500で止まる )
+	settings.mMaxLinearVelocity *= CPhysicsWorld::Config::UNIT_SCALE;
 
 	// 回転を止める ( 移動だけ許す )
 	if (m_desc.isLockRotation && m_desc.motion == MOTION_DYNAMIC)
@@ -194,12 +248,20 @@ void CRigidBodyComponent::Update(void)
 	// 物理で動く物だけ結果を受け取る
 	if (m_desc.motion != MOTION_DYNAMIC || m_bodyID.IsInvalid() || m_pTransform == nullptr) return;
 
-	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
-	if (pBodyInterface == nullptr) return;
+	CPhysicsWorld* pWorld = CManager::GetInstance()->GetPhysicsWorld();
+	if (pWorld == nullptr || pWorld->GetPhysicsSystem() == nullptr) return;
+
+	// 物理の更新は終わっているのでロック無しで読む
+	JPH::BodyInterface& bodyInterface = pWorld->GetBodyInterfaceNoLock();
+
+	// 眠っている剛体は動かないので受け取らない ( 眠った直後の1回だけは受け取る )
+	const bool isActive = bodyInterface.IsActive(m_bodyID);
+	if (!isActive && !m_isWasActive) return;
+	m_isWasActive = isActive;
 
 	JPH::RVec3 pos;
 	JPH::Quat rot;
-	pBodyInterface->GetPositionAndRotation(m_bodyID, pos, rot);
+	bodyInterface.GetPositionAndRotation(m_bodyID, pos, rot);
 
 	// 1フレーム前の位置は残したまま更新する
 	// 後から親が付いた時のためにワールドで渡す
@@ -240,6 +302,27 @@ void CRigidBodyComponent::SetPosition(const D3DXVECTOR3& pos)
 		JPH::EActivation::Activate);
 }
 //=========================================================
+// 向きを直接変える
+//=========================================================
+void CRigidBodyComponent::SetRotation(const D3DXQUATERNION& rot)
+{
+	if (m_pTransform) m_pTransform->SetWorldQuaternion(rot);
+
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return;
+
+	pBodyInterface->SetRotation(m_bodyID, JoltConverter::ToJolt(rot), JPH::EActivation::Activate);
+}
+//=========================================================
+// Y軸の向きだけにする
+//=========================================================
+void CRigidBodyComponent::SetRotationY(float fAngle)
+{
+	D3DXQUATERNION rot;
+	D3DXQuaternionRotationYawPitchRoll(&rot, fAngle, 0.0f, 0.0f);
+	SetRotation(rot);
+}
+//=========================================================
 // 速度の設定
 //=========================================================
 void CRigidBodyComponent::SetLinearVelocity(const D3DXVECTOR3& velocity)
@@ -248,6 +331,22 @@ void CRigidBodyComponent::SetLinearVelocity(const D3DXVECTOR3& velocity)
 	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return;
 
 	pBodyInterface->SetLinearVelocity(m_bodyID, JoltConverter::ToJolt(velocity));
+}
+//=========================================================
+// 横の速度だけ変える
+//=========================================================
+void CRigidBodyComponent::SetHorizontalVelocity(const D3DXVECTOR3& velocity)
+{
+	const D3DXVECTOR3 now = GetLinearVelocity();
+	SetLinearVelocity(D3DXVECTOR3(velocity.x, now.y, velocity.z));
+}
+//=========================================================
+// 縦の速度だけ変える
+//=========================================================
+void CRigidBodyComponent::SetVerticalVelocity(float fVelocityY)
+{
+	const D3DXVECTOR3 now = GetLinearVelocity();
+	SetLinearVelocity(D3DXVECTOR3(now.x, fVelocityY, now.z));
 }
 //=========================================================
 // 速度の取得
@@ -345,6 +444,12 @@ void CRigidBodyComponent::Draw(void)
 
 	switch (shape.type)
 	{
+	case ColliderShape::TYPE_MESH:
+	case ColliderShape::TYPE_CONVEX:
+		// 三角形の線は Jolt の形からそのまま取る
+		DrawShapeTriangles(pDebug, pBodyInterface->GetShape(m_bodyID), pBodyInterface->GetCenterOfMassPosition(m_bodyID), rot, col);
+		break;
+
 	case ColliderShape::TYPE_SPHERE:
 		pDebug->AddSphere(mtx, shape.fRadius, col);
 		break;

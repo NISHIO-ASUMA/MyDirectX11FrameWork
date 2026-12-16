@@ -89,9 +89,11 @@ public:
 	const D3DXVECTOR3& GetOldPos(void) const { return m_param.oldPos; }		// 1フレーム前の位置の取得
 
 	const Param& GetParameter(void) const { return m_param; }	// 空間情報の取得
-	void SetParameter(const Param& param) { m_param = param; }	// 空間情報の設定
+	void SetParameter(const Param& param) { m_param = param; MarkDirty(); }	// 空間情報の設定
 
-	void UpdateMatrix(void);	// 行列の計算
+	void UpdateMatrix(void);		// 行列の計算 ( 変わっていなくても計算する )
+	void RefreshMatrix(void);		// 行列の計算 ( 自分か親が変わった時だけ )
+	bool IsDirty(void) const { return m_isDirty; }	// 行列の計算し直しが必要か
 
 	//*************************
 	// 親子関係
@@ -118,8 +120,12 @@ private:
 
 	bool IsAncestor(const CTransformComponent* pTransform) const;	// 自分の親以上にいるか
 	void DetachAll(void);											// 親子関係を全部切る
+	void MarkDirty(void) { m_isDirty = true; }						// 行列の計算し直しが必要にする
 
 	Param m_param;								// 空間情報パラメータ
 	CTransformComponent* m_pParent;				// 親 ( 持ち主ではない )
 	std::vector<CTransformComponent*> m_children;	// 子
+	unsigned int m_nVersion;					// 行列を計算した回数 ( 子が親の変化を知るため )
+	unsigned int m_nParentVersion;				// 最後に使った親の回数
+	bool m_isDirty;								// 行列の計算し直しが必要か
 };

@@ -13,6 +13,7 @@
 //*********************************************************
 // インクルードファイル
 //*********************************************************
+#include <Jolt/Physics/Body/BodyInterface.h>
 #include "physics/physics_contact_listener.h"
 
 //*********************************************************
@@ -41,11 +42,22 @@ public:
 	/// <summary>
 	/// 記録を処理して通知する ( 物理の更新の後に呼ぶ )
 	/// </summary>
-	void Dispatch(CPhysicsContactListener& listener);
+	/// <param name="listener">接触の記録</param>
+	/// <param name="bodyInterface">剛体操作 ( 眠っているかを見る )</param>
+	void Dispatch(CPhysicsContactListener& listener, const JPH::BodyInterface& bodyInterface);
 
 	void Clear(void);	// 全部消す
 
 private:
+
+	//*************************
+	// 定数構造体宣言
+	//*************************
+	struct Config
+	{
+		static constexpr int WAKE_WAIT_FRAME = 2;		// 起きた後に触れ直すのを待つフレーム数
+		static constexpr size_t RESERVE_PAIR = 4096;	// 先に確保しておく組の数
+	};
 
 	//*************************
 	// 触れている組
@@ -57,6 +69,7 @@ private:
 		int nCount;			// 触れている部分の数
 		bool isTrigger;		// トリガーの組か
 		bool isNew;			// このフレームで触れ始めたか
+		int nWaitFrame;		// 眠りから起きた後、触れ直すのを待つフレーム数
 	};
 
 	//*************************
@@ -73,9 +86,11 @@ private:
 	static JPH::uint64 MakeKey(const JPH::BodyID& body1, const JPH::BodyID& body2);
 	CGameObject* FindObject(const JPH::BodyID& bodyID) const;
 	void Notify(const PAIR& pair, NOTIFY notify) const;
+	static bool IsSleepRemoved(const JPH::BodyInterface& bodyInterface, const JPH::BodyID& body1, const JPH::BodyID& body2);	// 眠ったことで外れた接触か
 
 	std::unordered_map<JPH::uint32, CGameObject*> m_mapObjects;	// 剛体 → オブジェクト
 	std::unordered_map<JPH::uint64, PAIR> m_mapPairs;				// 触れている組
 	std::vector<CPhysicsContactListener::EVENT> m_events;			// 処理中の記録
 	std::vector<PAIR> m_stayPairs;									// Stay を送る組
+	std::vector<PAIR> m_exitPairs;									// 起きた後に触れ直さなかった組
 };

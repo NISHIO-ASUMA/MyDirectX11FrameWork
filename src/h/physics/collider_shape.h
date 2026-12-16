@@ -28,6 +28,8 @@ struct ColliderShape
 		TYPE_BOX,		// 箱
 		TYPE_SPHERE,	// 球
 		TYPE_CAPSULE,	// カプセル
+		TYPE_MESH,		// モデルの三角形そのまま ( STATIC / KINEMATIC のみ )
+		TYPE_CONVEX,	// モデルを包む凸の形 ( DYNAMIC でも使える )
 		TYPE_MAX
 	};
 
@@ -36,6 +38,8 @@ struct ColliderShape
 	float fRadius = 0.5f;										// 球・カプセルの半径
 	float fHalfHeight = 0.5f;									// カプセルの円柱部分の半分の高さ
 	D3DXVECTOR3 offset = VECTOR3_NULL;							// 中心のずれ
+	int nModelIdx = -1;											// メッシュ・凸包に使うモデルの番号
+	D3DXVECTOR3 scale = INITSCALE;								// メッシュ・凸包の拡大率
 	bool isFitModel = false;									// true なら剛体の生成時にモデルの大きさへ合わせる
 
 	/// <summary>
@@ -66,6 +70,22 @@ struct ColliderShape
 	/// <param name="fHalfHeight">円柱部分の半分の高さ</param>
 	/// <param name="offset">中心のずれ</param>
 	static ColliderShape Capsule(float fRadius, float fHalfHeight, const D3DXVECTOR3& offset = VECTOR3_NULL);
+
+	/// <summary>
+	/// モデルの三角形そのまま ( STATIC / KINEMATIC のみ )
+	/// </summary>
+	/// <param name="nModelIdx">モデルの番号</param>
+	/// <param name="scale">拡大率</param>
+	/// <param name="offset">中心のずれ</param>
+	static ColliderShape Mesh(int nModelIdx, const D3DXVECTOR3& scale = INITSCALE, const D3DXVECTOR3& offset = VECTOR3_NULL);
+
+	/// <summary>
+	/// モデルを包む凸の形 ( DYNAMIC でも使える )
+	/// </summary>
+	/// <param name="nModelIdx">モデルの番号</param>
+	/// <param name="scale">拡大率</param>
+	/// <param name="offset">中心のずれ</param>
+	static ColliderShape Convex(int nModelIdx, const D3DXVECTOR3& scale = INITSCALE, const D3DXVECTOR3& offset = VECTOR3_NULL);
 
 	/// <summary>
 	/// モデルの大きさに合わせる ( 剛体の生成時に同じオブジェクトのモデルから計算する )

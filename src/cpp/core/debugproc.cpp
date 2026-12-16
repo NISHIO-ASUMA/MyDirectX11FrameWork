@@ -98,7 +98,7 @@ void CDebugproc::Uninit(void)
 void CDebugproc::Update(void)
 {
 	// F1‚Å•\Ž¦Ø‚è‘Ö‚¦
-	if (CManager::GetInstance()->GetInputKeyboard()->GetTrigger(DIK_F1))
+	if (CManager::GetInstance()->GetInputKeyboard()->GetTrigger(DIK_F9))
 	{
 		m_isUse = !m_isUse;
 	}

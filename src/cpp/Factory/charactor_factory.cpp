@@ -12,6 +12,8 @@
 #include "component/transform_component.h"
 #include "component/motion_component.h"
 #include "component/rigidbody_component.h"
+#include "component/character_component.h"
+#include "component/player_component.h"
 #include "object/object_manager.h"
 
 //=========================================================
@@ -49,7 +51,7 @@ CGameObject* CharactorFactory::PhysicsCharactor(const D3DXVECTOR3& pos, const D3
 	CGameObject* pObject = SimpleCharactor(pos, rot, pMotionFile, priority);
 	if (pObject == nullptr) return nullptr;
 
-	// 円柱部分の半分の高さ ( 低すぎる時は少しだけ残す )
+	// 円柱部分の半分の高さ
 	const float fHalfHeight = (std::max)(fHeight * 0.5f - fRadius, 0.1f);
 
 	// 剛体のパラメータ設定
@@ -64,6 +66,20 @@ CGameObject* CharactorFactory::PhysicsCharactor(const D3DXVECTOR3& pos, const D3
 
 	// 剛体の追加
 	if (pObject->AddComponent<CRigidBodyComponent>(rbparam) == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	// キャラクターコンポーネントの追加
+	if (pObject->AddComponent<CCharacterComponent>() == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	// プレイヤーコンポーネントの追加
+	if (pObject->AddComponent<CPlayerComponent>() == nullptr)
 	{
 		pObject->SetDeath();
 		return nullptr;

@@ -68,6 +68,7 @@ m_nMotionIdx(-1),
 m_parts{},
 m_pose{},
 m_blendFrom{},
+m_calcPose{},
 m_nType(0),
 m_nKey(0),
 m_nCounter(0),
@@ -121,6 +122,7 @@ void CMotionComponent::Uninit(void)
 	m_parts.clear();
 	m_pose.clear();
 	m_blendFrom.clear();
+	m_calcPose.clear();
 }
 //=========================================================
 // 更新処理
@@ -129,8 +131,8 @@ void CMotionComponent::Update(void)
 {
 	if (m_parts.empty()) return;
 
-	// 今のキーから姿勢を計算
-	std::vector<POSE> pose;
+	// 今のキーから姿勢を計算 ( 計算用の配列を使い回す )
+	std::vector<POSE>& pose = m_calcPose;
 	CalcPose(pose);
 
 	// ブレンド中は開始時の姿勢から少しずつ近づける
@@ -157,7 +159,9 @@ void CMotionComponent::Update(void)
 
 	// パーツへ反映して保存
 	ApplyPose(pose);
-	m_pose = std::move(pose);
+
+	// 入れ替えるだけにして、配列は作り直さない ( 古い姿勢は次の計算用になる )
+	m_pose.swap(m_calcPose);
 
 	// フレームを進める
 	if (!m_isPause) AdvanceFrame();

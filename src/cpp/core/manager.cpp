@@ -26,6 +26,8 @@
 #include "core/debugproc.h"
 #include "physics/physics_world.h"
 #include "physics/physics_debug_renderer.h"
+#include "core/instancing_renderer.h"
+#include "utility/profiler.h"
 
 //*********************************************************
 // 定数名前空間宣言
@@ -155,6 +157,12 @@ HRESULT CManager::Init(HINSTANCE hInstance, HWND hWnd, BOOL bWindow)
 		return E_FAIL;
 	}
 
+	// インスタンシング描画の初期化
+	if (FAILED(CInstancingRenderer::GetInstance()->Init(m_pRenderer->GetDevice())))
+	{
+		return E_FAIL;
+	}
+
 	// フェードクラスの生成
 	m_pFade = std::make_unique<CFade>();
 	if (FAILED(m_pFade->Init(m_pRenderer->GetDevice())))
@@ -177,6 +185,9 @@ void CManager::Uninit(void)
 
 	// 物理のデバッグ描画の破棄
 	CPhysicsDebugRenderer::GetInstance()->Uninit();
+
+	// インスタンシング描画の破棄
+	CInstancingRenderer::GetInstance()->Uninit();
 
 	// シーンの破棄
 	if (m_pScene)
@@ -269,6 +280,9 @@ void CManager::Uninit(void)
 //=========================================================
 void CManager::Update(void)
 {
+	// 処理時間の区切り ( 表示は前のフレームの結果 )
+	CProfiler::GetInstance()->NewFrame();
+
 	// 入力の更新
 	if (m_pInputKeyboard)
 		m_pInputKeyboard->Update();
@@ -302,15 +316,34 @@ void CManager::Update(void)
 
 	// シーンの更新
 	if (m_pScene)
+	{
+		CProfiler::CScope scope("シーン更新");
 		m_pScene->Update();
+	}
 
 	// 物理世界の更新
 	if (m_pPhysicsWorld)
+	{
+		CProfiler::CScope scope("物理");
 		m_pPhysicsWorld->Update();
+	}
 
-	// レンダラーの更新
+	// レンダラーの更新 ( 全オブジェクトの更新 )
 	if (m_pRenderer)
+	{
+		CProfiler::CScope scope("オブジェクト更新");
 		m_pRenderer->Update();
+	}
+
+	// 処理時間と剛体の数を表示
+	CProfiler::GetInstance()->Print();
+
+	if (m_pPhysicsWorld && m_pPhysicsWorld->GetPhysicsSystem())
+	{
+		const JPH::PhysicsSystem* pSystem = m_pPhysicsWorld->GetPhysicsSystem();
+		CDebugproc::GetInstance()->Print("[PHYSICS] 剛体:%u 起きている:%u\n",
+			pSystem->GetNumBodies(), pSystem->GetNumActiveBodies(JPH::EBodyType::RigidBody));
+	}
 }
 //=========================================================
 // 描画処理

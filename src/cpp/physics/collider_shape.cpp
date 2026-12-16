@@ -19,6 +19,28 @@
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
+#include <Jolt/Physics/Collision/Shape/MeshShape.h>
+#include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
+#include "core/manager.h"
+#include "manager/model_manager.h"
+
+//*********************************************************
+// このファイル内だけで使う処理
+//*********************************************************
+namespace
+{
+	// 当たり判定用のデータを持ったモデルの取得
+	const CModelManager::MODEL_DATA* GetModelData(int nModelIdx)
+	{
+		CModelManager* pManager = CManager::GetInstance()->GetModelManager();
+		if (pManager == nullptr) return nullptr;
+
+		const CModelManager::MODEL_DATA* pData = pManager->GetData(nModelIdx);
+		if (pData == nullptr || pData->CollisionVertices.empty()) return nullptr;
+
+		return pData;
+	}
+}
 
 //=========================================================
 // 箱
@@ -58,6 +80,30 @@ ColliderShape ColliderShape::Capsule(float fRadius, float fHalfHeight, const D3D
 	shape.type = TYPE_CAPSULE;
 	shape.fRadius = fRadius;
 	shape.fHalfHeight = fHalfHeight;
+	shape.offset = offset;
+	return shape;
+}
+//=========================================================
+// モデルの三角形そのまま
+//=========================================================
+ColliderShape ColliderShape::Mesh(int nModelIdx, const D3DXVECTOR3& scale, const D3DXVECTOR3& offset)
+{
+	ColliderShape shape;
+	shape.type = TYPE_MESH;
+	shape.nModelIdx = nModelIdx;
+	shape.scale = scale;
+	shape.offset = offset;
+	return shape;
+}
+//=========================================================
+// モデルを包む凸の形
+//=========================================================
+ColliderShape ColliderShape::Convex(int nModelIdx, const D3DXVECTOR3& scale, const D3DXVECTOR3& offset)
+{
+	ColliderShape shape;
+	shape.type = TYPE_CONVEX;
+	shape.nModelIdx = nModelIdx;
+	shape.scale = scale;
 	shape.offset = offset;
 	return shape;
 }
@@ -128,6 +174,53 @@ JPH::ShapeRefC ColliderShape::CreateJoltShape(void) const
 	case TYPE_CAPSULE:
 		pSettings = new JPH::CapsuleShapeSettings(fHalfHeight, fRadius);
 		break;
+
+	case TYPE_MESH:
+	{
+		const CModelManager::MODEL_DATA* pData = GetModelData(nModelIdx);
+		if (pData == nullptr || pData->CollisionIndices.size() < 3) return nullptr;
+
+		// 拡大率は頂点にかけておく
+		JPH::VertexList vertices;
+		vertices.reserve(pData->CollisionVertices.size());
+		for (const D3DXVECTOR3& pos : pData->CollisionVertices)
+		{
+			vertices.push_back(JPH::Float3(pos.x * scale.x, pos.y * scale.y, pos.z * scale.z));
+		}
+
+		// 拡大率がマイナスで裏返る時は並びを逆にする
+		const bool isFlip = (scale.x * scale.y * scale.z) < 0.0f;
+
+		JPH::IndexedTriangleList triangles;
+		triangles.reserve(pData->CollisionIndices.size() / 3);
+		for (size_t nCnt = 0; nCnt + 2 < pData->CollisionIndices.size(); nCnt += 3)
+		{
+			const UINT i0 = pData->CollisionIndices[nCnt];
+			const UINT i1 = pData->CollisionIndices[nCnt + 1];
+			const UINT i2 = pData->CollisionIndices[nCnt + 2];
+
+			triangles.push_back(isFlip ? JPH::IndexedTriangle(i0, i2, i1, 0) : JPH::IndexedTriangle(i0, i1, i2, 0));
+		}
+
+		pSettings = new JPH::MeshShapeSettings(std::move(vertices), std::move(triangles));
+		break;
+	}
+
+	case TYPE_CONVEX:
+	{
+		const CModelManager::MODEL_DATA* pData = GetModelData(nModelIdx);
+		if (pData == nullptr) return nullptr;
+
+		JPH::Array<JPH::Vec3> points;
+		points.reserve(pData->CollisionVertices.size());
+		for (const D3DXVECTOR3& pos : pData->CollisionVertices)
+		{
+			points.push_back(JPH::Vec3(pos.x * scale.x, pos.y * scale.y, pos.z * scale.z));
+		}
+
+		pSettings = new JPH::ConvexHullShapeSettings(points);
+		break;
+	}
 
 	case TYPE_BOX:
 	default:

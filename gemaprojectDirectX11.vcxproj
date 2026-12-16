@@ -147,18 +147,23 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="src\cpp\component\character_component.cpp" />
+    <ClCompile Include="src\cpp\component\collision_mouse_2d_component.cpp" />
     <ClCompile Include="src\cpp\component\collision_test_component.cpp" />
     <ClCompile Include="src\cpp\component\component.cpp" />
     <ClCompile Include="src\cpp\component\model_x_component.cpp" />
     <ClCompile Include="src\cpp\component\motion_component.cpp" />
+    <ClCompile Include="src\cpp\component\player_component.cpp" />
     <ClCompile Include="src\cpp\component\polygon_2d_component.cpp" />
     <ClCompile Include="src\cpp\component\polygon_3d_component.cpp" />
     <ClCompile Include="src\cpp\component\rigidbody_component.cpp" />
     <ClCompile Include="src\cpp\component\transform_component.cpp" />
+    <ClCompile Include="src\cpp\component\velocity_component.cpp" />
     <ClCompile Include="src\cpp\core\appmain.cpp" />
     <ClCompile Include="src\cpp\core\camera.cpp" />
     <ClCompile Include="src\cpp\core\debugproc.cpp" />
     <ClCompile Include="src\cpp\core\input.cpp" />
+    <ClCompile Include="src\cpp\core\instancing_renderer.cpp" />
     <ClCompile Include="src\cpp\core\light.cpp" />
     <ClCompile Include="src\cpp\core\manager.cpp" />
     <ClCompile Include="src\cpp\core\modelxload.cpp" />
@@ -191,20 +196,26 @@
     <ClCompile Include="src\cpp\scene\fade.cpp" />
     <ClCompile Include="src\cpp\scene\scene.cpp" />
     <ClCompile Include="src\cpp\scene\title.cpp" />
+    <ClCompile Include="src\cpp\utility\profiler.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\h\component\character_component.h" />
+    <ClInclude Include="src\h\component\collision_mouse_2d_component.h" />
     <ClInclude Include="src\h\component\collision_test_component.h" />
     <ClInclude Include="src\h\component\component.h" />
     <ClInclude Include="src\h\component\model_x_component.h" />
     <ClInclude Include="src\h\component\motion_component.h" />
+    <ClInclude Include="src\h\component\player_component.h" />
     <ClInclude Include="src\h\component\polygon_2d_component.h" />
     <ClInclude Include="src\h\component\polygon_3d_component.h" />
     <ClInclude Include="src\h\component\rigidbody_component.h" />
     <ClInclude Include="src\h\component\transform_component.h" />
+    <ClInclude Include="src\h\component\velocity_component.h" />
     <ClInclude Include="src\h\core\appmain.h" />
     <ClInclude Include="src\h\core\camera.h" />
     <ClInclude Include="src\h\core\debugproc.h" />
     <ClInclude Include="src\h\core\input.h" />
+    <ClInclude Include="src\h\core\instancing_renderer.h" />
     <ClInclude Include="src\h\core\light.h" />
     <ClInclude Include="src\h\core\manager.h" />
     <ClInclude Include="src\h\core\modelxload.h" />
@@ -234,6 +245,7 @@
     <ClInclude Include="src\h\scene\scene.h" />
     <ClInclude Include="src\h\scene\title.h" />
     <ClInclude Include="src\h\utility\jolt_converter.h" />
+    <ClInclude Include="src\h\utility\profiler.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="data\SHADER\basic2d.hlsl">
@@ -259,6 +271,14 @@
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VSMain</EntryPointName>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="data\SHADER\instancing3d.hlsl">
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VSMain</EntryPointName>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
     </FxCompile>
   </ItemGroup>
   <ItemGroup>

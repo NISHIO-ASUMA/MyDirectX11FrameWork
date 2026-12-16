@@ -34,7 +34,10 @@ CTransformComponent::CTransformComponent(const D3DXVECTOR3& pos, const D3DXVECTO
 CTransformComponent::CTransformComponent(const D3DXVECTOR3& pos, const D3DXQUATERNION& quat, const D3DXVECTOR3& scale) : CComponent(),
 m_param{},
 m_pParent(nullptr),
-m_children{}
+m_children{},
+m_nVersion(0),
+m_nParentVersion(0),
+m_isDirty(true)
 {
 	m_param.pos = pos;
 	m_param.oldPos = pos;
@@ -82,16 +85,16 @@ void CTransformComponent::PreUpdate(void)
 //=========================================================
 void CTransformComponent::Update(void)
 {
-	// 移動後の行列を計算
-	UpdateMatrix();
+	// 移動後の行列を計算 ( 変わった時だけ )
+	RefreshMatrix();
 }
 //=========================================================
 // 更新後処理
 //=========================================================
 void CTransformComponent::PostUpdate(void)
 {
-	// 当たり判定などで位置が補正された後の、最終的な行列を計算
-	UpdateMatrix();
+	// 当たり判定などで位置が補正された後の、最終的な行列を計算 ( 変わった時だけ )
+	RefreshMatrix();
 }
 //=========================================================
 // 位置の設定
@@ -99,6 +102,7 @@ void CTransformComponent::PostUpdate(void)
 void CTransformComponent::SetPosition(const D3DXVECTOR3& pos, bool ResetVelocity)
 {
 	m_param.pos = pos;
+	MarkDirty();
 
 	// ワープ扱いにする場合は1フレーム前の位置も合わせる
 	if (ResetVelocity)
@@ -116,6 +120,7 @@ void CTransformComponent::SetQuaternion(const D3DXQUATERNION& quat)
 
 	// 回転行列も更新
 	D3DXMatrixRotationQuaternion(&m_param.mtxRotation, &m_param.quaternion);
+	MarkDirty();
 }
 //=========================================================
 // 向きの設定
@@ -132,6 +137,7 @@ void CTransformComponent::QuaternionYawPitchRoll(const D3DXVECTOR3& rot)
 void CTransformComponent::SetScaling(const D3DXVECTOR3& scale)
 {
 	m_param.scale = scale;
+	MarkDirty();
 }
 //=========================================================
 // 右方向の取得
@@ -185,6 +191,22 @@ void CTransformComponent::UpdateMatrix(void)
 	{
 		m_param.mtxWorld = m_param.mtxWorld * m_pParent->GetMtx();
 	}
+
+	// 計算済みにして、子に変わったことが伝わるように回数を進める
+	m_isDirty = false;
+	m_nVersion++;
+	m_nParentVersion = m_pParent ? m_pParent->m_nVersion : 0;
+}
+//=========================================================
+// 行列の計算 ( 自分か親が変わった時だけ )
+//=========================================================
+void CTransformComponent::RefreshMatrix(void)
+{
+	// 親が前に使った時から計算し直していれば、自分も計算し直す
+	const bool isParentChanged = m_pParent && m_pParent->m_nVersion != m_nParentVersion;
+	if (!m_isDirty && !isParentChanged) return;
+
+	UpdateMatrix();
 }
 //=========================================================
 // 親の設定
@@ -210,6 +232,7 @@ bool CTransformComponent::SetParent(CTransformComponent* pParent, bool isKeepWor
 	// 新しい親に付ける
 	m_pParent = pParent;
 	if (m_pParent) m_pParent->m_children.push_back(this);
+	MarkDirty();
 
 	// ワールドを保つなら親から見た値に直す
 	if (isKeepWorld)
@@ -305,12 +328,17 @@ void CTransformComponent::DetachAll(void)
 		auto& siblings = m_pParent->m_children;
 		siblings.erase(std::remove(siblings.begin(), siblings.end(), this), siblings.end());
 		m_pParent = nullptr;
+		MarkDirty();
 	}
 
 	// 子は親無しにする
 	for (CTransformComponent* pChild : m_children)
 	{
-		if (pChild) pChild->m_pParent = nullptr;
+		if (pChild)
+		{
+			pChild->m_pParent = nullptr;
+			pChild->MarkDirty();
+		}
 	}
 	m_children.clear();
 }

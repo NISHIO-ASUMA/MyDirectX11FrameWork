@@ -20,6 +20,7 @@
 #include "manager/model_manager.h"
 #include "object/game_object.h"
 #include "component/transform_component.h"
+#include "core/instancing_renderer.h"
 
 //*********************************************************
 // 定数名前空間宣言
@@ -32,11 +33,13 @@ namespace MODELXINFO
 //=========================================================
 // コンストラクタ
 //=========================================================
-CModelXComponent::CModelXComponent(const char* pModelName, const D3DXCOLOR& col) : CComponent(),
+CModelXComponent::CModelXComponent(const char* pModelName, const D3DXCOLOR& col, bool isInstancing) : CComponent(),
 m_pWorldBuffer(nullptr),
 m_modelName(pModelName ? pModelName : ""),
 m_col(col),
-m_nModelIdx(-1)
+m_nModelIdx(-1),
+m_isInstancing(isInstancing),
+m_pTransform(nullptr)
 {
 
 }
@@ -70,6 +73,9 @@ HRESULT CModelXComponent::Init(void)
 		SetModel(m_modelName.c_str());
 	}
 
+	// 空間情報を覚えておく
+	GetOwner()->TryGetComponent(m_pTransform);
+
 	return S_OK;
 }
 //=========================================================
@@ -78,6 +84,7 @@ HRESULT CModelXComponent::Init(void)
 void CModelXComponent::Uninit(void)
 {
 	m_pWorldBuffer.Reset();
+	m_pTransform = nullptr;
 }
 //=========================================================
 // 更新処理
@@ -91,6 +98,27 @@ void CModelXComponent::Update(void)
 //=========================================================
 void CModelXComponent::Draw(void)
 {
+	// 空間情報 ( 後から付いた時のために、無ければ探し直す )
+	if (m_pTransform == nullptr) GetOwner()->TryGetComponent(m_pTransform);
+
+	// ワールド行列の取得
+	D3DXMATRIX mtxWorld;
+	if (m_pTransform)
+	{
+		mtxWorld = m_pTransform->GetMtx();
+	}
+	else
+	{
+		D3DXMatrixIdentity(&mtxWorld);
+	}
+
+	// インスタンシングならためるだけ ( モデルの中身は CInstancingRenderer が描く時に見る )
+	if (m_isInstancing)
+	{
+		if (m_nModelIdx >= 0) CInstancingRenderer::GetInstance()->Add(m_nModelIdx, mtxWorld, m_col);
+		return;
+	}
+
 	// モデルの取得
 	const CModelManager::MODEL_DATA* pModel = CManager::GetInstance()->GetModelManager()->GetData(m_nModelIdx);
 	if (pModel == nullptr) return;
@@ -98,14 +126,6 @@ void CModelXComponent::Draw(void)
 	CRenderer* pRenderer = CManager::GetInstance()->GetRenderer();
 	ID3D11DeviceContext* pContext = pRenderer->GetDeviceContext();
 	CTexture* pTexture = CManager::GetInstance()->GetTexture();
-
-	// ワールド行列の取得
-	D3DXMATRIX mtxWorld;
-	CTransformComponent* pTransform = GetOwner()->GetComponent<CTransformComponent>();
-	if (pTransform)
-	{
-		mtxWorld = pTransform->GetMtx();
-	}
 
 	// シェーダー用に転置して書き込み
 	D3DXMatrixTranspose(&mtxWorld, &mtxWorld);

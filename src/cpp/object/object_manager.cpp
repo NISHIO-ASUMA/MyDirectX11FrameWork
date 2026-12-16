@@ -9,6 +9,7 @@
 // クラス定義ヘッダーファイル
 //*********************************************************
 #include "object/object_manager.h"
+#include "core/instancing_renderer.h"
 
 //=========================================================
 // コンストラクタ
@@ -122,6 +123,9 @@ void CObjectManager::Draw(void)
 		{
 			if (pObject) pObject->DrawComponent();
 		}
+
+		// このリストでためたインスタンシングのモデルを描く ( 描画番号の順番を守る )
+		CInstancingRenderer::GetInstance()->Draw();
 	}
 }
 //=========================================================
