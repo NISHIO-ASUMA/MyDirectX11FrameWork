@@ -43,9 +43,17 @@ public:
 	ID3D11InputLayout* GetInputLayout(void) const { return m_pInputLayout.Get(); }		// 入力レイアウトの取得
 	ID3DBlob* GetVSBlob(void) const { return m_pVSBlob.Get(); }							// 頂点シェーダーのバイナリの取得
 
+	/// <summary>
+	/// hlsl のコンパイル ( コンピュートシェーダーなどからも使う )
+	/// </summary>
+	/// <param name="pFilePath">hlslファイルのパス</param>
+	/// <param name="pEntry">関数名</param>
+	/// <param name="pTarget">シェーダーのバージョン ( vs_5_0 / ps_5_0 / cs_5_0 など )</param>
+	/// <param name="ppBlob">成功時のバイナリ</param>
+	static HRESULT Compile(const char* pFilePath, const char* pEntry, const char* pTarget, ID3DBlob** ppBlob);
+
 private:
 
-	HRESULT Compile(const char* pFilePath, const char* pEntry, const char* pTarget, ID3DBlob** ppBlob);
 	HRESULT CreateInputLayout(ID3D11Device* pDevice);
 
 	ComPtr<ID3D11VertexShader> m_pVertexShader;	// 頂点シェーダー

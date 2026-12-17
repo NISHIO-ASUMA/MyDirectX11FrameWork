@@ -23,7 +23,6 @@ class CTransformComponent;
 
 //*********************************************************
 // モーションコンポーネントクラスを定義
-// パーツのオブジェクトを作り、モーションで各パーツの Transform を動かす
 //*********************************************************
 class CMotionComponent : public CComponent
 {
@@ -32,7 +31,7 @@ public:
 	/// <summary>
 	/// コンストラクタ
 	/// </summary>
-	/// <param name="pMotionFile">モーションファイル名 ( data/ から始まらなければ data/MOTION/ を付ける )</param>
+	/// <param name="pMotionFile">モーションファイル名</param>
 	CMotionComponent(const char* pMotionFile);
 	~CMotionComponent() override;
 
@@ -63,13 +62,13 @@ public:
 	int GetKey(void) const { return m_nKey; }				// 今のキー番号
 	int GetFrame(void) const { return m_nFrame; }			// モーション開始からの経過フレーム
 	int GetTotalFrame(void) const;							// 今のモーションの全体のフレーム数
-	bool IsFinish(void) const { return m_isFinish; }		// 最後まで再生したか ( ループは1周で true )
+	bool IsFinish(void) const { return m_isFinish; }		// 最後まで再生したか
 	bool IsBlend(void) const { return m_nBlendFrame > 0; }	// ブレンド中か
 	bool IsLoop(void) const { return m_isLoop; }			// ループするか
 
 	int GetPartCount(void) const { return static_cast<int>(m_parts.size()); }	// パーツの数
 	CGameObject* GetPart(int nIdx) const;									// パーツのオブジェクト
-	CGameObject* GetPartByType(CMotionLoad::PARTTYPE type) const;			// 種類からパーツを探す ( 武器を持たせる時など )
+	CGameObject* GetPartByType(CMotionLoad::PARTTYPE type) const;			// 種類からパーツを探す
 
 private:
 
@@ -101,7 +100,7 @@ private:
 	std::vector<PART> m_parts;		// パーツ
 	std::vector<POSE> m_pose;		// 今の姿勢
 	std::vector<POSE> m_blendFrom;	// ブレンド開始時の姿勢
-	std::vector<POSE> m_calcPose;	// 計算用 ( 毎フレーム作り直さないように使い回す )
+	std::vector<POSE> m_calcPose;	// 計算用
 
 	int m_nType;			// 今のモーション番号
 	int m_nKey;				// 今のキー番号

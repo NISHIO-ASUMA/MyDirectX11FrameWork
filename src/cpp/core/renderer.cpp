@@ -15,6 +15,7 @@
 //*********************************************************
 #include "object/object_manager.h"
 #include "core/shader.h"
+#include "core/compute_shader.h"
 #include "core/manager.h"
 #include "core/camera.h"
 #include "core/light.h"
@@ -46,6 +47,11 @@ m_Viewport{},
 m_BackBuffColor(D3DCOLOR_RGBA(0, 0, 0, 255)),
 m_pShader3D(nullptr),
 m_pShader2D(nullptr),
+m_pShaderEffect(nullptr),
+m_pShaderParticle(nullptr),
+m_pShaderGPUParticle(nullptr),
+m_pComputeParticleEmit(nullptr),
+m_pComputeParticleUpdate(nullptr),
 m_pBlendState{},
 m_pDepthState{},
 m_pRasterizerState{},
@@ -109,6 +115,24 @@ HRESULT CRenderer::Init(HWND hWnd, BOOL /*bWindow*/)
 	m_pShader2D = std::make_unique<CShader>();
 	if (FAILED(m_pShader2D->Init(m_pDevice.Get(), "data/SHADER/basic2d.hlsl"))) return E_FAIL;
 
+	// エフェクト描画用シェーダーの読み込み
+	m_pShaderEffect = std::make_unique<CShader>();
+	if (FAILED(m_pShaderEffect->Init(m_pDevice.Get(), "data/SHADER/effect3d.hlsl"))) return E_FAIL;
+
+	// パーティクル描画用シェーダーの読み込み
+	m_pShaderParticle = std::make_unique<CShader>();
+	if (FAILED(m_pShaderParticle->Init(m_pDevice.Get(), "data/SHADER/particle3d.hlsl"))) return E_FAIL;
+
+	// GPUパーティクル用シェーダーの読み込み ( 描画・出す・動かす )
+	m_pShaderGPUParticle = std::make_unique<CShader>();
+	if (FAILED(m_pShaderGPUParticle->Init(m_pDevice.Get(), "data/SHADER/particle_gpu3d.hlsl"))) return E_FAIL;
+
+	m_pComputeParticleEmit = std::make_unique<CComputeShader>();
+	if (FAILED(m_pComputeParticleEmit->Init(m_pDevice.Get(), "data/SHADER/particle_gpu_cs.hlsl", "CSEmit"))) return E_FAIL;
+
+	m_pComputeParticleUpdate = std::make_unique<CComputeShader>();
+	if (FAILED(m_pComputeParticleUpdate->Init(m_pDevice.Get(), "data/SHADER/particle_gpu_cs.hlsl", "CSUpdate"))) return E_FAIL;
+
 	return S_OK;
 }
 //=========================================================
@@ -135,6 +159,27 @@ void CRenderer::Uninit(void)
 		m_pShader2D->Uninit();
 		m_pShader2D.reset();
 	}
+
+	if (m_pShaderEffect)
+	{
+		m_pShaderEffect->Uninit();
+		m_pShaderEffect.reset();
+	}
+
+	if (m_pShaderParticle)
+	{
+		m_pShaderParticle->Uninit();
+		m_pShaderParticle.reset();
+	}
+
+	if (m_pShaderGPUParticle)
+	{
+		m_pShaderGPUParticle->Uninit();
+		m_pShaderGPUParticle.reset();
+	}
+
+	m_pComputeParticleEmit.reset();
+	m_pComputeParticleUpdate.reset();
 
 	// 白テクスチャの破棄
 	m_pWhiteTexture.Reset();

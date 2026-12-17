@@ -37,5 +37,16 @@ public:
 
 private:
 
+	void CreateAnimSample(void);	// アニメーションの確認用オブジェクトを作る
+	void CreateBillboardSample(void);	// ビルボードの確認用オブジェクトを作る
+	void UpdateEffectSample(void);		// エフェクトの確認 ( キーで出す )
+	void CreateParticleSample(void);	// パーティクルの確認用エミッターを作る
+	void UpdateParticleSample(void);	// パーティクルの確認 ( キーで出す )
+	void CreateGPUParticleSample(void);	// GPUパーティクルの確認用エミッターを作る
+	void UpdateGPUParticleSample(void);	// GPUパーティクルの確認 ( キーで出す )
+
 	CGameObject* m_pCharactor;	// モーション確認用のキャラクター
+	CGameObject* m_pFountain;	// パーティクル確認用の噴水
+	CGameObject* m_pSmoke;		// パーティクル確認用の煙
+	CGameObject* m_pGPUSnow;	// GPUパーティクル確認用の雪
 };

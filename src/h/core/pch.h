@@ -40,7 +40,7 @@
 // 標準ライブラリ
 //*********************************************************
 #include <assert.h>
-#include <stdlib.h>
+#include <cstdlib>
 #include <cstdio>
 #include <time.h>
 #include <crtdbg.h>
@@ -65,12 +65,12 @@
 #pragma comment(lib,"xinput.lib")
 
 //*********************************************************
-// COMスマートポインタ ( Release忘れ防止 )
+// COMスマートポインタ
 //*********************************************************
 using Microsoft::WRL::ComPtr;
 
 //*********************************************************
-// D3DX互換数学ライブラリ ( D3DXVECTOR3 → XMFLOAT3 ラッパー )
+// D3DX互換数学ライブラリ
 //*********************************************************
 #include "math/convertmath.h"
 #include "utility/jolt_converter.h"
@@ -96,7 +96,7 @@ using Microsoft::WRL::ComPtr;
 #define HALFHEIGHT (SCREEN_HEIGHT * 0.5f)					// スクリーンの高さの半分
 #define HALF (0.5f)											// 半分の値
 #define BASEVERTEX (4)										// 基準頂点数
-#define MAX_WORD (256)										// 最大文字列数
+#define MAX_WORD (512)										// 最大文字列数
 
 //*********************************************************
 // カラーマクロ定義

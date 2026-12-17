@@ -11,6 +11,7 @@
 #include "Factory/object_3d_factory.h"
 #include "component/transform_component.h"
 #include "component/polygon_3d_component.h"
+#include "component/billboard_component.h"
 #include "object/object_manager.h"
 
 //=========================================================
@@ -58,6 +59,31 @@ CGameObject* Object3DFactory::CreatePhysicsPolygon(const D3DXVECTOR3& pos, const
 
 	// 剛体の生成
 	if (pObject->AddComponent<CRigidBodyComponent>(floorDesc) == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	return pObject;
+}
+//=========================================================
+// ビルボードのオブジェクトを生成する
+//=========================================================
+CGameObject* Object3DFactory::CreateBillboard(const D3DXVECTOR3& pos, const D3DXVECTOR2& size, const D3DXCOLOR& col, const char* pTexName, bool isLockY, CGameObject::PRIORITY priority)
+{
+	// オブジェクトの生成
+	CGameObject* pObject = CObjectManager::GetInstance()->CreateObject(priority);
+	if (pObject == nullptr) return nullptr;
+
+	// 空間情報
+	if (pObject->AddComponent<CTransformComponent>(pos) == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	// ビルボード
+	if (pObject->AddComponent<CBillboardComponent>(size, col, pTexName, isLockY) == nullptr)
 	{
 		pObject->SetDeath();
 		return nullptr;

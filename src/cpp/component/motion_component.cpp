@@ -131,7 +131,7 @@ void CMotionComponent::Update(void)
 {
 	if (m_parts.empty()) return;
 
-	// 今のキーから姿勢を計算 ( 計算用の配列を使い回す )
+	// 今のキーから姿勢を計算
 	std::vector<POSE>& pose = m_calcPose;
 	CalcPose(pose);
 
@@ -177,7 +177,7 @@ void CMotionComponent::SetMotion(int nType, int nBlendFrame, bool isRestart)
 	// 範囲外は無視
 	if (nType < 0 || nType >= static_cast<int>(pFile->Data.Motions.size())) return;
 
-	// 同じモーションを再生中ならそのまま続ける ( 終わった非ループは最初から )
+	// 同じモーションを再生中ならそのまま続ける
 	if (!isRestart && nType == m_nType && (m_isLoop || !m_isFinish)) return;
 
 	// ブレンドするなら今の姿勢を覚えておく

@@ -49,6 +49,19 @@ namespace Object3DFactory
 		const D3DXCOLOR& col = COLOR_WHITE, const char* pTexName = nullptr, CGameObject::PRIORITY priority = CGameObject::PRIORITY_POLYGON3D);
 
 	/// <summary>
+	/// ビルボードのオブジェクトを生成する
+	/// </summary>
+	/// <param name="pos">位置</param>
+	/// <param name="size">大きさ</param>
+	/// <param name="col">色</param>
+	/// <param name="pTexName">テクスチャのファイル名 ( nullptr で無し )</param>
+	/// <param name="isLockY">縦向きのまま横だけカメラを向くか</param>
+	/// <param name="priority">描画番号</param>
+	/// <returns>生成したオブジェクト</returns>
+	CGameObject* CreateBillboard(const D3DXVECTOR3& pos, const D3DXVECTOR2& size, const D3DXCOLOR& col = COLOR_WHITE,
+		const char* pTexName = nullptr, bool isLockY = false, CGameObject::PRIORITY priority = CGameObject::PRIORITY_BILLBOARD);
+
+	/// <summary>
 	/// 見た目の無い当たり判定だけのオブジェクトを生成する
 	/// </summary>
 	/// <param name="pos">位置</param>

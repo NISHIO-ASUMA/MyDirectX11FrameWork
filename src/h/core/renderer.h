@@ -14,9 +14,10 @@
 // 前方宣言
 //*********************************************************
 class CShader;
+class CComputeShader;
 
 //*********************************************************
-// 基本レンダラークラスを定義(継承はしない)
+// 基本レンダラークラスを定義
 //*********************************************************
 class CRenderer final
 {
@@ -98,6 +99,11 @@ public:
 	D3D_FEATURE_LEVEL GetFeatureLevel(void) const { return m_FeatureLevel; }		// 機能レベルの取得
 	CShader* GetShader3D(void) const { return m_pShader3D.get(); }					// 3D描画用シェーダーの取得
 	CShader* GetShader2D(void) const { return m_pShader2D.get(); }					// 2D描画用シェーダーの取得
+	CShader* GetShaderEffect(void) const { return m_pShaderEffect.get(); }			// エフェクト描画用シェーダーの取得
+	CShader* GetShaderParticle(void) const { return m_pShaderParticle.get(); }		// パーティクル描画用シェーダーの取得
+	CShader* GetShaderGPUParticle(void) const { return m_pShaderGPUParticle.get(); }	// GPUパーティクル描画用シェーダーの取得
+	CComputeShader* GetComputeParticleEmit(void) const { return m_pComputeParticleEmit.get(); }		// GPUパーティクルを出す計算シェーダーの取得
+	CComputeShader* GetComputeParticleUpdate(void) const { return m_pComputeParticleUpdate.get(); }	// GPUパーティクルを動かす計算シェーダーの取得
 	ID3D11ShaderResourceView* GetWhiteTexture(void) const { return m_pWhiteTexture.Get(); }	// 白テクスチャの取得
 
 private:
@@ -133,6 +139,11 @@ private:
 	D3DXCOLOR m_BackBuffColor;					// 画面クリア色
 	std::unique_ptr<CShader> m_pShader3D;		// 3D描画用シェーダー
 	std::unique_ptr<CShader> m_pShader2D;		// 2D描画用シェーダー
+	std::unique_ptr<CShader> m_pShaderEffect;	// エフェクト描画用シェーダー
+	std::unique_ptr<CShader> m_pShaderParticle;	// パーティクル描画用シェーダー
+	std::unique_ptr<CShader> m_pShaderGPUParticle;	// GPUパーティクル描画用シェーダー
+	std::unique_ptr<CComputeShader> m_pComputeParticleEmit;		// GPUパーティクルを出す計算シェーダー
+	std::unique_ptr<CComputeShader> m_pComputeParticleUpdate;	// GPUパーティクルを動かす計算シェーダー
 	std::array<ComPtr<ID3D11BlendState>, BLEND_MAX> m_pBlendState;				// ブレンドステート
 	std::array<ComPtr<ID3D11DepthStencilState>, DEPTH_MAX> m_pDepthState;		// 深度ステンシルステート
 	std::array<ComPtr<ID3D11RasterizerState>, RASTER_MAX> m_pRasterizerState;	// ラスタライザーステート
