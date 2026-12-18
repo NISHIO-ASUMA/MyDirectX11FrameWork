@@ -280,7 +280,7 @@ void CManager::Uninit(void)
 //=========================================================
 void CManager::Update(void)
 {
-	// 処理時間の区切り ( 表示は前のフレームの結果 )
+	// 処理時間の区切り
 	CProfiler::GetInstance()->NewFrame();
 
 	// 入力の更新

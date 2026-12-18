@@ -33,7 +33,7 @@ public:
 	//*************************
 	struct Desc
 	{
-		float fMoveSpeed = 200.0f;		// 移動の速さ
+		float fMoveSpeed = 300.0f;		// 移動の速さ
 		float fJumpPower = 450.0f;		// ジャンプの縦の速さ
 		float fTurnRate = 0.2f;			// 向きを変える速さ
 		float fGroundRayOffset = 10.0f;	// 接地のレイを足元からどれだけ上から飛ばすか
