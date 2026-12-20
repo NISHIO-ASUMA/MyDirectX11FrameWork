@@ -36,6 +36,13 @@ public:
 	void Update(void);
 	void Draw(void);
 
+	/// <summary>
+	/// Œˆ‚ß‚½”ÍˆÍ‚Ì•`‰æ”Ô†‚¾‚¯•`‰æ‚·‚é
+	/// </summary>
+	/// <param name="nStart">Å‰‚Ì•`‰æ”Ô† ( ‚±‚ê‚ğŠÜ‚Ş )</param>
+	/// <param name="nEnd">ÅŒã‚Ì•`‰æ”Ô† ( ‚±‚ê‚ğŠÜ‚Ü‚È‚¢ )</param>
+	void Draw(int nStart, int nEnd);
+
 	static CObjectManager* GetInstance(void);
 
 private:

@@ -254,10 +254,21 @@ bool CBillboardComponent::CalcMatrix(D3DXMATRIX& outMtx) const
 	mtxBillboard._21 = up.x;    mtxBillboard._22 = up.y;    mtxBillboard._23 = up.z;
 	mtxBillboard._31 = front.x; mtxBillboard._32 = front.y; mtxBillboard._33 = front.z;
 
+	// 画面のピクセル数で決める時は、カメラからの奥行きで1ピクセルの大きさを出す
+	float fPixel = 1.0f;
+	if (m_param.isScreenSize)
+	{
+		const float fDepth = pos.x * mtxView._13 + pos.y * mtxView._23 + pos.z * mtxView._33 + mtxView._43;
+		if (fDepth <= 0.0f) return false;	// カメラの後ろ
+
+		const D3DXMATRIX& mtxProj = pCamera->GetProjection();
+		fPixel = 2.0f * fDepth / (mtxProj._22 * SCREEN_HEIGHT);
+	}
+
 	// 大きさ
 	const D3DXVECTOR3& scale = m_pTransform->GetParameter().scale;
 	D3DXMATRIX mtxScale, mtxRot, mtxTrans;
-	D3DXMatrixScaling(&mtxScale, m_param.size.x * scale.x, m_param.size.y * scale.y, 1.0f);
+	D3DXMatrixScaling(&mtxScale, m_param.size.x * scale.x * fPixel, m_param.size.y * scale.y * fPixel, 1.0f);
 	D3DXMatrixRotationZ(&mtxRot, m_param.fRotation);
 	D3DXMatrixTranslation(&mtxTrans, pos.x, pos.y, pos.z);
 

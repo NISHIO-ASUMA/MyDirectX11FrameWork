@@ -44,6 +44,7 @@ public:
 		float fDrawRange = 3000.0f;								// カメラからこれより遠いと描かない ( 0 で制限なし )
 		float fRotation = 0.0f;									// 画面の上での回転 ( ラジアン )
 		bool isLockY = false;									// true で縦向きのまま横だけカメラを向く ( 木や人など )
+		bool isScreenSize = false;								// true で大きさを画面のピクセル数で決める ( 遠くても同じ大きさに見える )
 	};
 
 	/// <summary>
@@ -75,6 +76,7 @@ public:
 	void SetDrawRange(float fRange) { m_param.fDrawRange = fRange; }			// 描く距離の設定
 	void SetRotation(float fRotation) { m_param.fRotation = fRotation; }		// 画面の上での回転の設定
 	void SetLockY(bool isLockY) { m_param.isLockY = isLockY; }				// 縦向きのままにするかの設定
+	void SetScreenSize(bool isScreenSize) { m_param.isScreenSize = isScreenSize; }	// 大きさを画面のピクセル数で決めるかの設定
 	void SetParameter(const Param& param) { m_param = param; }					// まとめて設定
 
 	const D3DXVECTOR2& GetSize(void) const { return m_param.size; }	// 大きさの取得

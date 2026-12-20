@@ -27,6 +27,8 @@
 #include "physics/physics_world.h"
 #include "physics/physics_debug_renderer.h"
 #include "core/instancing_renderer.h"
+#include "core/blur_renderer.h"
+#include "core/ghost_renderer.h"
 #include "utility/profiler.h"
 
 //*********************************************************
@@ -163,6 +165,18 @@ HRESULT CManager::Init(HINSTANCE hInstance, HWND hWnd, BOOL bWindow)
 		return E_FAIL;
 	}
 
+	// 画面のブラーの初期化
+	if (FAILED(CBlurRenderer::GetInstance()->Init(m_pRenderer.get())))
+	{
+		return E_FAIL;
+	}
+
+	// 光るモデルの描画の初期化
+	if (FAILED(CGhostRenderer::GetInstance()->Init(m_pRenderer->GetDevice())))
+	{
+		return E_FAIL;
+	}
+
 	// フェードクラスの生成
 	m_pFade = std::make_unique<CFade>();
 	if (FAILED(m_pFade->Init(m_pRenderer->GetDevice())))
@@ -188,6 +202,12 @@ void CManager::Uninit(void)
 
 	// インスタンシング描画の破棄
 	CInstancingRenderer::GetInstance()->Uninit();
+
+	// 画面のブラーの破棄
+	CBlurRenderer::GetInstance()->Uninit();
+
+	// 光るモデルの描画の破棄
+	CGhostRenderer::GetInstance()->Uninit();
 
 	// シーンの破棄
 	if (m_pScene)

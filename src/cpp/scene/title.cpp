@@ -43,6 +43,9 @@
 #include "component/sprite_anim_component.h"
 #include "component/particle_emitter_component.h"
 #include "component/gpu_particle_emitter_component.h"
+#include "core/blur_renderer.h"
+#include "component/character_glow_component.h"
+#include "component/afterimage_component.h"
 
 //*********************************************************
 // このファイル内だけで使う変数
@@ -102,7 +105,7 @@ HRESULT CTitle::Init(void)
 	CreateParticleSample();
 
 	// GPUパーティクルの確認
-	CreateGPUParticleSample();
+	//CreateGPUParticleSample();
 
 	return S_OK;
 }
@@ -135,6 +138,18 @@ void CTitle::Update(void)
 
 	// GPUパーティクルの確認
 	UpdateGPUParticleSample();
+
+	// 攻撃の予兆の閃光の確認
+	UpdateFlashSample();
+
+	// 画面のブラーの確認
+	UpdateBlurSample();
+
+	// キャラクターが光る確認
+	UpdateGlowSample();
+
+	// 残像の確認
+	UpdateAfterImageSample();
 
 	// プレイヤーの確認 
 	CCharacterComponent* pCharacter = nullptr;
@@ -457,6 +472,123 @@ void CTitle::UpdateGPUParticleSample(void)
 			pSnow->Play();
 		}
 	}
+}
+//=========================================================
+// 攻撃の予兆の閃光の確認 ( 9 : キャラクターの頭の上に出す )
+//=========================================================
+void CTitle::UpdateFlashSample(void)
+{
+	CDebugproc::GetInstance()->Print("[FLASH] 9:キャラクターの頭の上で閃光\n");
+
+	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
+	if (pKeyboard == nullptr || !pKeyboard->GetTrigger(DIK_9)) return;
+
+	// キャラクターに付いていく
+	CTransformComponent* pTransform = m_pCharactor ? m_pCharactor->GetComponent<CTransformComponent>() : nullptr;
+	if (pTransform == nullptr) return;
+
+	// エフェクト生成
+	EffectFactory::CreateWarningFlash(D3DXVECTOR3(0.0f, 80.0f, 0.0f), D3DXCOLOR(1.0f, 0.0f, 0.1f, 1.0f), pTransform);
+}
+//=========================================================
+// 画面のブラーの確認 ( 0 : ずっとかける・やめる / B : 真ん中から60フレーム / N : キャラクターから60フレーム )
+//=========================================================
+void CTitle::UpdateBlurSample(void)
+{
+	CBlurRenderer* pBlur = CBlurRenderer::GetInstance();
+	CDebugproc::GetInstance()->Print("[BLUR] 0:ずっとかける切り替え B:真ん中から60F N:キャラクターから60F かけているか:%d\n", pBlur->IsActive() ? 1 : 0);
+
+	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
+	if (pKeyboard == nullptr) return;
+
+	// ずっとかける・やめる
+	if (pKeyboard->GetTrigger(DIK_0))
+	{
+		CBlurRenderer::Param param;
+		if (pBlur->GetParam().fAlpha <= 0.0f)
+		{
+			// 画面の真ん中から外へ流れる残像
+			param.fAlpha = 0.66f;
+			param.fScale = 1.01f;
+		}
+		pBlur->SetParam(param);
+	}
+
+	// 決めた時間だけかける
+	if (pKeyboard->GetTrigger(DIK_B)) StartBlurTest(60, false);
+	if (pKeyboard->GetTrigger(DIK_N)) StartBlurTest(60, true);
+}
+//=========================================================
+// 決めた時間だけブラーをかける ( 確認用 )
+//=========================================================
+void CTitle::StartBlurTest(int nFrame, bool isFollow)
+{
+	// キャラクターを中心にする時は、キャラクターに付いていく
+	CTransformComponent* pFollow = nullptr;
+	if (isFollow && m_pCharactor) pFollow = m_pCharactor->GetComponent<CTransformComponent>();
+
+	EffectFactory::CreateScreenBlur(nFrame, 0.66f, 1.01f, pFollow);
+}
+//=========================================================
+// キャラクターが光る確認 ( G : ずっと光らせる・やめる / H : 60フレームだけ光らせる )
+//=========================================================
+void CTitle::UpdateGlowSample(void)
+{
+	if (m_pCharactor == nullptr) return;
+
+	CDebugproc::GetInstance()->Print("[GLOW] G:ずっと光らせる切り替え H:60Fだけ光らせる 光るモデルの数:%d\n", CGhostRenderer::GetInstance()->GetNumGhost());
+
+	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
+	if (pKeyboard == nullptr) return;
+
+	// ずっと光らせる・やめる ( 無ければ付ける )
+	if (pKeyboard->GetTrigger(DIK_G))
+	{
+		CCharacterGlowComponent* pGlow = m_pCharactor->AddComponent<CCharacterGlowComponent>();
+		if (pGlow) pGlow->SetGlow(!pGlow->IsGlow());
+	}
+
+	// 決めた時間だけ光らせる
+	if (pKeyboard->GetTrigger(DIK_H)) StartGlowTest(120, D3DXCOLOR(1.0f, 0.35f, 0.7f, 1.0f));
+}
+//=========================================================
+// 決めた時間だけキャラクターを光らせる ( 確認用 )
+//=========================================================
+void CTitle::StartGlowTest(int nFrame, const D3DXCOLOR& col)
+{
+	EffectFactory::StartCharacterGlow(m_pCharactor, nFrame, col);
+}
+//=========================================================
+// 残像の確認 ( J : 60フレーム残像を出す / K : 光る + 残像 + ブラーをまとめて )
+//=========================================================
+void CTitle::UpdateAfterImageSample(void)
+{
+	if (m_pCharactor == nullptr) return;
+
+	CAfterImageComponent* pAfterImage = m_pCharactor->GetComponent<CAfterImageComponent>();
+	CDebugproc::GetInstance()->Print("[AFTERIMAGE] J:60F残像(歩いて確認) K:光る+残像+ブラー 残っている姿:%d\n", pAfterImage ? pAfterImage->GetNumImage() : 0);
+
+	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
+	if (pKeyboard == nullptr) return;
+
+	// 残像だけ
+	if (pKeyboard->GetTrigger(DIK_J)) StartAfterImageTest(60, D3DXCOLOR(1.0f, 0.35f, 0.7f, 0.8f));
+
+	// パリィの時のような組み合わせ ( キャラクターが光って、残像が出て、キャラクターを中心に画面が流れる )
+	if (pKeyboard->GetTrigger(DIK_K))
+	{
+		const D3DXCOLOR col(1.0f, 0.35f, 0.7f, 1.0f);
+		StartGlowTest(40, col);
+		StartAfterImageTest(100, D3DXCOLOR(col.r, col.g, col.b, 0.8f));
+		StartBlurTest(120, true);
+	}
+}
+//=========================================================
+// 決めた時間だけ残像を出す ( 確認用 )
+//=========================================================
+void CTitle::StartAfterImageTest(int nFrame, const D3DXCOLOR& col)
+{
+	EffectFactory::StartAfterImage(m_pCharactor, nFrame, col);
 }
 //=========================================================
 // 描画処理

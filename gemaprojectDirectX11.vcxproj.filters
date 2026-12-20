@@ -183,6 +183,21 @@
     <ClCompile Include="src\cpp\component\gpu_particle_emitter_component.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="src\cpp\core\blur_renderer.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="src\cpp\component\blur_component.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="src\cpp\component\character_glow_component.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="src\cpp\core\ghost_renderer.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="src\cpp\component\afterimage_component.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\h\core\appmain.h">
@@ -362,6 +377,21 @@
     <ClInclude Include="src\h\component\particle_desc.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="src\h\core\blur_renderer.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="src\h\component\blur_component.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="src\h\component\character_glow_component.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="src\h\core\ghost_renderer.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="src\h\component\afterimage_component.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="data\SHADER\basic3d.hlsl" />
@@ -372,6 +402,9 @@
     <FxCompile Include="data\SHADER\particle3d.hlsl" />
     <FxCompile Include="data\SHADER\particle_gpu_cs.hlsl" />
     <FxCompile Include="data\SHADER\particle_gpu3d.hlsl" />
+    <FxCompile Include="data\SHADER\screen.hlsl" />
+    <FxCompile Include="data\SHADER\blur.hlsl" />
+    <FxCompile Include="data\SHADER\ghost3d.hlsl" />
   </ItemGroup>
   <ItemGroup>
     <None Include="data\SHADER\common.hlsli" />

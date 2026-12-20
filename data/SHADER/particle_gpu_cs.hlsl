@@ -95,20 +95,26 @@ float3 RandomUnit(inout uint state)
 }
 
 // dir を中心に spread の角度の円すいの中の向き ( C++ の RandomDir と同じ )
+// NOTE : 途中で return すると「初期化していないかも」の警告 ( X4000 ) が出るので、最後の1か所で返す
 float3 RandomDir(inout uint state, float3 dir, float spread)
 {
-    if (spread <= 0.0f) return dir;
+    float3 result = dir;
 
-    float cosMin = cos(min(spread, PI));
-    float c = RandomRange(state, cosMin, 1.0f);
-    float s = sqrt(saturate(1.0f - c * c));
-    float around = RandomRange(state, 0.0f, PI * 2.0f);
+    if (spread > 0.0f)
+    {
+        float cosMin = cos(min(spread, PI));
+        float c = RandomRange(state, cosMin, 1.0f);
+        float s = sqrt(saturate(1.0f - c * c));
+        float around = RandomRange(state, 0.0f, PI * 2.0f);
 
-    float3 helper = abs(dir.y) < 0.99f ? float3(0.0f, 1.0f, 0.0f) : float3(1.0f, 0.0f, 0.0f);
-    float3 axisU = normalize(cross(helper, dir));
-    float3 axisV = cross(dir, axisU);
+        float3 helper = abs(dir.y) < 0.99f ? float3(0.0f, 1.0f, 0.0f) : float3(1.0f, 0.0f, 0.0f);
+        float3 axisU = normalize(cross(helper, dir));
+        float3 axisV = cross(dir, axisU);
 
-    return axisU * (cos(around) * s) + axisV * (sin(around) * s) + dir * c;
+        result = axisU * (cos(around) * s) + axisV * (sin(around) * s) + dir * c;
+    }
+
+    return result;
 }
 
 //=========================================================

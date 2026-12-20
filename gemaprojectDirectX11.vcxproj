@@ -147,9 +147,12 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="src\cpp\component\afterimage_component.cpp" />
     <ClCompile Include="src\cpp\component\billboard_anim_component.cpp" />
     <ClCompile Include="src\cpp\component\billboard_component.cpp" />
+    <ClCompile Include="src\cpp\component\blur_component.cpp" />
     <ClCompile Include="src\cpp\component\character_component.cpp" />
+    <ClCompile Include="src\cpp\component\character_glow_component.cpp" />
     <ClCompile Include="src\cpp\component\collision_mouse_2d_component.cpp" />
     <ClCompile Include="src\cpp\component\collision_test_component.cpp" />
     <ClCompile Include="src\cpp\component\component.cpp" />
@@ -168,9 +171,11 @@
     <ClCompile Include="src\cpp\component\ui_anim_component.cpp" />
     <ClCompile Include="src\cpp\component\velocity_component.cpp" />
     <ClCompile Include="src\cpp\core\appmain.cpp" />
+    <ClCompile Include="src\cpp\core\blur_renderer.cpp" />
     <ClCompile Include="src\cpp\core\camera.cpp" />
     <ClCompile Include="src\cpp\core\compute_shader.cpp" />
     <ClCompile Include="src\cpp\core\debugproc.cpp" />
+    <ClCompile Include="src\cpp\core\ghost_renderer.cpp" />
     <ClCompile Include="src\cpp\core\input.cpp" />
     <ClCompile Include="src\cpp\core\instancing_renderer.cpp" />
     <ClCompile Include="src\cpp\core\light.cpp" />
@@ -210,9 +215,12 @@
     <ClCompile Include="src\cpp\utility\tween.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\h\component\afterimage_component.h" />
     <ClInclude Include="src\h\component\billboard_anim_component.h" />
     <ClInclude Include="src\h\component\billboard_component.h" />
+    <ClInclude Include="src\h\component\blur_component.h" />
     <ClInclude Include="src\h\component\character_component.h" />
+    <ClInclude Include="src\h\component\character_glow_component.h" />
     <ClInclude Include="src\h\component\collision_mouse_2d_component.h" />
     <ClInclude Include="src\h\component\collision_test_component.h" />
     <ClInclude Include="src\h\component\component.h" />
@@ -232,9 +240,11 @@
     <ClInclude Include="src\h\component\ui_anim_component.h" />
     <ClInclude Include="src\h\component\velocity_component.h" />
     <ClInclude Include="src\h\core\appmain.h" />
+    <ClInclude Include="src\h\core\blur_renderer.h" />
     <ClInclude Include="src\h\core\camera.h" />
     <ClInclude Include="src\h\core\compute_shader.h" />
     <ClInclude Include="src\h\core\debugproc.h" />
+    <ClInclude Include="src\h\core\ghost_renderer.h" />
     <ClInclude Include="src\h\core\input.h" />
     <ClInclude Include="src\h\core\instancing_renderer.h" />
     <ClInclude Include="src\h\core\light.h" />
@@ -289,6 +299,14 @@
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
     </FxCompile>
+    <FxCompile Include="data\SHADER\blur.hlsl">
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
     <FxCompile Include="data\SHADER\debug_line.hlsl">
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
@@ -296,6 +314,14 @@
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
     <FxCompile Include="data\SHADER\effect3d.hlsl">
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="data\SHADER\ghost3d.hlsl">
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
@@ -333,6 +359,14 @@
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">CSUpdate</EntryPointName>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Compute</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="data\SHADER\screen.hlsl">
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
   </ItemGroup>

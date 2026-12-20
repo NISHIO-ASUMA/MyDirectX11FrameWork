@@ -21,6 +21,8 @@
 #include "component/gpu_particle_emitter_component.h"
 #include "component/transform_component.h"
 #include "object/object_manager.h"
+#include "component/character_glow_component.h"
+#include "component/afterimage_component.h"
 
 //*********************************************************
 // このファイル内だけで使う処理
@@ -73,6 +75,55 @@ namespace
 		{
 			pObject->SetDeath();
 			return nullptr;
+		}
+
+		return pObject;
+	}
+
+	// 閃光のテクスチャ
+	constexpr const char* StreakTex = "Effect/effect_streak.png";	// 光の線
+	constexpr const char* FlareTex = "Effect/effect_flare.png";	// 中心の光
+
+	// 閃光の1つ ( 画面のピクセル数の大きさ・加算・一番手前 ) を作る
+	CGameObject* CreateFlashPart(CTransformComponent* pParent, const D3DXVECTOR3& pos, const char* pTexName, const D3DXCOLOR& col,
+		const D3DXVECTOR2& startSize, const D3DXVECTOR2& endSize, float fRot, float fSpin, int nLife)
+	{
+		CGameObject* pObject = Object3DFactory::CreateBillboard(pos, startSize, col, pTexName, false, CGameObject::PRIORITY_EFFECT);
+		if (pObject == nullptr) return nullptr;
+
+		CBillboardComponent* pBillboard = pObject->GetComponent<CBillboardComponent>();
+		pBillboard->SetScreenSize(true);
+		pBillboard->SetBlend(CRenderer::BLEND_ADD);
+		pBillboard->SetDepth(CRenderer::DEPTH_DISABLE);
+		pBillboard->SetDrawRange(0.0f);
+		pBillboard->SetAlphaClip(0.0f);
+		pBillboard->SetRotation(fRot);
+
+		// 親に付ける ( 位置は親から見た位置になる )
+		if (pParent) pObject->GetComponent<CTransformComponent>()->SetParent(pParent);
+
+		// 寿命
+		if (!AddLife(pObject, nLife)) return nullptr;
+
+		// 細く・小さくなる ( 最初は速く、後はゆっくり )
+		if (CBillboardSizeAnimComponent* pSize = pObject->AddComponent<CBillboardSizeAnimComponent>())
+		{
+			pSize->PlayTo(endSize, nLife, Tween::EASE_OUT_QUAD);
+		}
+
+		// 薄くなる ( 明るいまま少し残って、最後に消える )
+		if (CBillboardAlphaAnimComponent* pAlpha = pObject->AddComponent<CBillboardAlphaAnimComponent>())
+		{
+			pAlpha->PlayTo(0.0f, nLife, Tween::EASE_IN_QUAD);
+		}
+
+		// 回る
+		if (fSpin != 0.0f)
+		{
+			if (CBillboardRotationAnimComponent* pRot = pObject->AddComponent<CBillboardRotationAnimComponent>())
+			{
+				pRot->PlayBy(fSpin, nLife, Tween::EASE_OUT_QUAD);
+			}
 		}
 
 		return pObject;
@@ -304,4 +355,125 @@ CGameObject* EffectFactory::CreateModelParticleBurst(const D3DXVECTOR3& pos, con
 	desc.startCol = col;
 	desc.endCol = col;
 	return CreateCPUParticleEmitter(pos, desc);
+}
+//=========================================================
+// 攻撃の予兆の閃光を生成する
+//=========================================================
+CGameObject* EffectFactory::CreateWarningFlash(const D3DXVECTOR3& pos, const D3DXCOLOR& col, CTransformComponent* pFollow)
+{
+	FlashDesc desc;
+	desc.col = col;
+	desc.pFollow = pFollow;
+	desc.nLife = 45;
+	return CreateWarningFlash(pos, desc);
+}
+//=========================================================
+// 攻撃の予兆の閃光を生成する
+//=========================================================
+CGameObject* EffectFactory::CreateWarningFlash(const D3DXVECTOR3& pos, const FlashDesc& desc)
+{
+	const int nLife = desc.nLife;
+
+	// 中心の光 ( 大きく出て小さくなりながら少し回る )。線はこれの子にする
+	const D3DXVECTOR2 flareSize(desc.fFlareSize, desc.fFlareSize);
+	CGameObject* pRoot = CreateFlashPart(desc.pFollow, pos, FlareTex, desc.coreCol,
+		flareSize * 1.2f, flareSize * 0.4f, 0.0f, D3DX_PI * 0.125f, nLife);
+	if (pRoot == nullptr) return nullptr;
+
+	CTransformComponent* pRootTransform = pRoot->GetComponent<CTransformComponent>();
+
+	// 線の長さ ( 0 なら、端の細い所まで入れて画面の幅いっぱい )
+	const float fLength = desc.fLineLength > 0.0f ? desc.fLineLength : SCREEN_WIDTH * 2.0f;
+	const float fWidth = desc.fLineWidth;
+	const float fCoreWidth = fWidth * 0.35f;
+
+	// 線を1方向出す ( 色の付いた太い線 + 白っぽい細い芯 )
+	auto CreateLine = [&](float fRot)
+		{
+			CreateFlashPart(pRootTransform, VECTOR3_NULL, StreakTex, desc.col,
+				D3DXVECTOR2(fLength, fWidth), D3DXVECTOR2(fLength, fWidth * desc.fEndWidth), fRot, 0.0f, nLife);
+
+			D3DXCOLOR coreCol = desc.coreCol;
+			coreCol.a *= 0.6f;
+			CreateFlashPart(pRootTransform, VECTOR3_NULL, StreakTex, coreCol,
+				D3DXVECTOR2(fLength, fCoreWidth), D3DXVECTOR2(fLength, fCoreWidth * desc.fEndWidth), fRot, 0.0f, nLife);
+		};
+
+	if (desc.isHorizontal) CreateLine(desc.fAngle);
+	if (desc.isVertical) CreateLine(desc.fAngle + D3DX_PI * 0.5f);
+
+	return pRoot;
+}
+//=========================================================
+// 画面のブラーをかける
+//=========================================================
+CGameObject* EffectFactory::CreateScreenBlur(int nLife, float fAlpha, float fScale, CTransformComponent* pFollow)
+{
+	CBlurComponent::Desc desc;
+	desc.nLife = nLife;
+	desc.fAlpha = fAlpha;
+	desc.fScale = fScale;
+	return CreateScreenBlur(VECTOR3_NULL, desc, pFollow);
+}
+//=========================================================
+// 画面のブラーをかける ( 細かく決める )
+//=========================================================
+CGameObject* EffectFactory::CreateScreenBlur(const D3DXVECTOR3& pos, const CBlurComponent::Desc& desc, CTransformComponent* pFollow)
+{
+	// 見た目は無いので描画番号は何でもよい
+	CGameObject* pObject = CObjectManager::GetInstance()->CreateObject(CGameObject::PRIORITY_NONE);
+	if (pObject == nullptr) return nullptr;
+
+	// 空間情報 ( 流れの中心の位置 )
+	CTransformComponent* pTransform = pObject->AddComponent<CTransformComponent>(pos);
+	if (pTransform == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	// 付いていく相手がいれば、その位置を中心にする
+	CBlurComponent::Desc blurDesc = desc;
+	if (pFollow)
+	{
+		pTransform->SetParent(pFollow);
+		blurDesc.isUseWorldPos = true;
+	}
+
+	// ブラー
+	if (pObject->AddComponent<CBlurComponent>(blurDesc) == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	return pObject;
+}
+//=========================================================
+// キャラクターを決めた時間だけ光らせる
+//=========================================================
+CCharacterGlowComponent* EffectFactory::StartCharacterGlow(CGameObject* pTarget, int nFrame, const D3DXCOLOR& col, int nFadeIn, int nFadeOut)
+{
+	if (pTarget == nullptr) return nullptr;
+
+	// 無ければ付ける ( あれば今のを使う )
+	CCharacterGlowComponent* pGlow = pTarget->AddComponent<CCharacterGlowComponent>();
+	if (pGlow == nullptr) return nullptr;
+
+	pGlow->Start(nFrame, col, nFadeIn, nFadeOut);
+	return pGlow;
+}
+//=========================================================
+// キャラクターの残像を決めた時間だけ出す
+//=========================================================
+CAfterImageComponent* EffectFactory::StartAfterImage(CGameObject* pTarget, int nFrame, const D3DXCOLOR& col, int nInterval, int nLife)
+{
+	if (pTarget == nullptr) return nullptr;
+
+	// 無ければ付ける ( あれば今のを使う )
+	CAfterImageComponent* pAfterImage = pTarget->AddComponent<CAfterImageComponent>();
+	if (pAfterImage == nullptr) return nullptr;
+
+	pAfterImage->Start(nFrame, col, nInterval, nLife);
+	return pAfterImage;
 }

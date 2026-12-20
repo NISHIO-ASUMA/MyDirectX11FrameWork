@@ -44,6 +44,13 @@ private:
 	void UpdateParticleSample(void);	// パーティクルの確認 ( キーで出す )
 	void CreateGPUParticleSample(void);	// GPUパーティクルの確認用エミッターを作る
 	void UpdateGPUParticleSample(void);	// GPUパーティクルの確認 ( キーで出す )
+	void UpdateFlashSample(void);		// 攻撃の予兆の閃光の確認 ( キーで出す )
+	void UpdateBlurSample(void);		// 画面のブラーの確認 ( キーで切り替え )
+	void StartBlurTest(int nFrame, bool isFollow);	// 決めた時間だけブラーをかける ( 確認用 )
+	void UpdateGlowSample(void);		// キャラクターが光る確認 ( キーで切り替え )
+	void StartGlowTest(int nFrame, const D3DXCOLOR& col);	// 決めた時間だけキャラクターを光らせる ( 確認用 )
+	void UpdateAfterImageSample(void);	// 残像の確認 ( キーで出す )
+	void StartAfterImageTest(int nFrame, const D3DXCOLOR& col);	// 決めた時間だけ残像を出す ( 確認用 )
 
 	CGameObject* m_pCharactor;	// モーション確認用のキャラクター
 	CGameObject* m_pFountain;	// パーティクル確認用の噴水

@@ -20,12 +20,38 @@
 #include "core/renderer.h"
 #include "utility/tween.h"
 #include "component/particle_desc.h"
+#include "component/blur_component.h"
+
+//*********************************************************
+// 前方宣言
+//*********************************************************
+class CTransformComponent;
+class CCharacterGlowComponent;
+class CAfterImageComponent;
 
 //*********************************************************
 // ファクトリー空間定義
 //*********************************************************
 namespace EffectFactory
 {
+	//*************************
+	// 攻撃の予兆の閃光の設定
+	//*************************
+	struct FlashDesc
+	{
+		D3DXCOLOR col = D3DXCOLOR(1.0f, 0.55f, 0.1f, 1.0f);		// 線の色
+		D3DXCOLOR coreCol = D3DXCOLOR(1.0f, 0.95f, 0.85f, 1.0f);	// 線の芯と中心の光の色 ( 白っぽくすると熱く見える )
+		int nLife = 18;												// 出ている時間 ( フレーム数 )
+		float fLineLength = 0.0f;									// 線の長さ ( 画面のピクセル数。0 で画面の幅いっぱい )
+		float fLineWidth = 64.0f;									// 線の太さ ( ぼかしも含めたピクセル数 )
+		float fFlareSize = 160.0f;									// 中心の光の大きさ ( ピクセル数 )
+		float fEndWidth = 0.15f;									// 消える時の線の太さ ( 始まりを1とした倍率 )
+		float fAngle = 0.0f;										// 十字の傾き ( 画面の上 )
+		bool isHorizontal = true;									// 横の線を出すか
+		bool isVertical = true;										// 縦の線を出すか
+		CTransformComponent* pFollow = nullptr;						// 付いていく相手 ( nullptr でその場 )
+	};
+
 	//*************************
 	// ポリゴンエフェクトの設定
 	//*************************
@@ -177,4 +203,64 @@ namespace EffectFactory
 	/// <param name="col">色</param>
 	/// <returns>生成したオブジェクト</returns>
 	CGameObject* CreateModelParticleBurst(const D3DXVECTOR3& pos, const char* pModelName, int nNum, float fSpeed = 4.0f, float fScale = 1.0f, const D3DXCOLOR& col = COLOR_WHITE);
+
+	/// <summary>
+	/// 攻撃の予兆の閃光を生成する ( 十字の光の線と中心の光が、細くなりながら消える )
+	/// 画面のピクセル数で大きさを決めるので、遠くても同じ大きさに見える。一番手前に描く
+	/// </summary>
+	/// <param name="pos">位置 ( 付いていく相手がいる時は相手から見た位置 )</param>
+	/// <param name="col">線の色</param>
+	/// <param name="pFollow">付いていく相手 ( nullptr でその場 )</param>
+	/// <returns>生成したオブジェクト ( 中心の光。線はこの子 )</returns>
+	CGameObject* CreateWarningFlash(const D3DXVECTOR3& pos, const D3DXCOLOR& col = D3DXCOLOR(1.0f, 0.55f, 0.1f, 1.0f), CTransformComponent* pFollow = nullptr);
+
+	/// <summary>
+	/// 攻撃の予兆の閃光を生成する ( 細かく決める )
+	/// </summary>
+	/// <param name="pos">位置 ( 付いていく相手がいる時は相手から見た位置 )</param>
+	/// <param name="desc">設定</param>
+	/// <returns>生成したオブジェクト ( 中心の光。線はこの子 )</returns>
+	CGameObject* CreateWarningFlash(const D3DXVECTOR3& pos, const FlashDesc& desc);
+
+	/// <summary>
+	/// 画面のブラーをかける ( 決めた時間だけ。始まりはだんだん強く、終わりはだんだん弱く )
+	/// UI にはかからない
+	/// </summary>
+	/// <param name="nLife">かける時間 ( フレーム数。0 で消すまでずっと )</param>
+	/// <param name="fAlpha">前の画面を残す強さ ( 0～1 )</param>
+	/// <param name="fScale">前の画面の拡大率 ( 1 で残像だけ、大きいほど外へ流れる )</param>
+	/// <param name="pFollow">流れの中心にする相手 ( nullptr で画面の真ん中 )</param>
+	/// <returns>生成したオブジェクト ( 消すと止まる )</returns>
+	CGameObject* CreateScreenBlur(int nLife, float fAlpha = 0.66f, float fScale = 1.01f, CTransformComponent* pFollow = nullptr);
+
+	/// <summary>
+	/// 画面のブラーをかける ( 細かく決める )
+	/// </summary>
+	/// <param name="pos">流れの中心にする位置 ( desc.isUseWorldPos の時。相手がいる時は相手から見た位置 )</param>
+	/// <param name="desc">ブラーの設定</param>
+	/// <param name="pFollow">付いていく相手 ( いると desc.isUseWorldPos は true になる )</param>
+	/// <returns>生成したオブジェクト ( 消すと止まる )</returns>
+	CGameObject* CreateScreenBlur(const D3DXVECTOR3& pos, const CBlurComponent::Desc& desc, CTransformComponent* pFollow = nullptr);
+
+	/// <summary>
+	/// キャラクターを決めた時間だけ光らせる ( 1色 + 輪郭の光を重ねる。光るコンポーネントが無ければ付ける )
+	/// </summary>
+	/// <param name="pTarget">光らせるオブジェクト ( モーションがあればパーツ全部 )</param>
+	/// <param name="nFrame">光る時間 ( フレーム数。0 で Stop するまでずっと )</param>
+	/// <param name="col">色 ( 透明度は強さ )</param>
+	/// <param name="nFadeIn">だんだん強くなる時間</param>
+	/// <param name="nFadeOut">だんだん弱くなる時間</param>
+	/// <returns>光るコンポーネント ( 途中で止める時などに使う )</returns>
+	CCharacterGlowComponent* StartCharacterGlow(CGameObject* pTarget, int nFrame, const D3DXCOLOR& col = D3DXCOLOR(1.0f, 0.35f, 0.7f, 1.0f), int nFadeIn = 4, int nFadeOut = 12);
+
+	/// <summary>
+	/// キャラクターの残像を決めた時間だけ出す ( 残像のコンポーネントが無ければ付ける )
+	/// </summary>
+	/// <param name="pTarget">残像を出すオブジェクト ( モーションがあればパーツ全部 )</param>
+	/// <param name="nFrame">出す時間 ( フレーム数。0 で Stop するまでずっと )</param>
+	/// <param name="col">色 ( 透明度は強さ )</param>
+	/// <param name="nInterval">姿を写し取る間隔 ( フレーム数 )</param>
+	/// <param name="nLife">写した姿が消えるまでの時間 ( フレーム数 )</param>
+	/// <returns>残像のコンポーネント ( 途中で止める時などに使う )</returns>
+	CAfterImageComponent* StartAfterImage(CGameObject* pTarget, int nFrame, const D3DXCOLOR& col = D3DXCOLOR(1.0f, 0.35f, 0.7f, 0.8f), int nInterval = 3, int nLife = 18);
 };

@@ -14,6 +14,8 @@
 // 使用インクルードファイル
 //*********************************************************
 #include "object/object_manager.h"
+#include "core/blur_renderer.h"
+#include "core/ghost_renderer.h"
 #include "core/shader.h"
 #include "core/compute_shader.h"
 #include "core/manager.h"
@@ -58,6 +60,9 @@ m_pRasterizerState{},
 m_pSamplerState{},
 m_pWhiteTexture(nullptr),
 m_pMaterialBuffer(nullptr),
+m_pScreenVtxBuffer(nullptr),
+m_pShaderScreen(nullptr),
+m_sceneTarget(),
 m_CurrentRaster(RASTER_CULL_BACK),
 m_isWireFrame(false)
 {
@@ -99,6 +104,10 @@ HRESULT CRenderer::Init(HWND hWnd, BOOL /*bWindow*/)
 	// マテリアルの定数バッファの生成
 	if (FAILED(CreateMaterialBuffer())) return E_FAIL;
 
+	// 3D を描く画面と、画面全体の四角形の生成
+	if (FAILED(CreateScreenTarget(m_sceneTarget))) return E_FAIL;
+	if (FAILED(CreateScreenQuad())) return E_FAIL;
+
 	// ビューポートの設定
 	m_Viewport.TopLeftX = 0.0f;
 	m_Viewport.TopLeftY = 0.0f;
@@ -132,6 +141,10 @@ HRESULT CRenderer::Init(HWND hWnd, BOOL /*bWindow*/)
 
 	m_pComputeParticleUpdate = std::make_unique<CComputeShader>();
 	if (FAILED(m_pComputeParticleUpdate->Init(m_pDevice.Get(), "data/SHADER/particle_gpu_cs.hlsl", "CSUpdate"))) return E_FAIL;
+
+	// 画面全体に写すシェーダーの読み込み
+	m_pShaderScreen = std::make_unique<CShader>();
+	if (FAILED(m_pShaderScreen->Init(m_pDevice.Get(), "data/SHADER/screen.hlsl"))) return E_FAIL;
 
 	return S_OK;
 }
@@ -180,6 +193,16 @@ void CRenderer::Uninit(void)
 
 	m_pComputeParticleEmit.reset();
 	m_pComputeParticleUpdate.reset();
+
+	if (m_pShaderScreen)
+	{
+		m_pShaderScreen->Uninit();
+		m_pShaderScreen.reset();
+	}
+
+	// 3D を描く画面・画面全体の四角形の破棄
+	m_sceneTarget = ScreenTarget();
+	m_pScreenVtxBuffer.Reset();
 
 	// 白テクスチャの破棄
 	m_pWhiteTexture.Reset();
@@ -246,14 +269,29 @@ void CRenderer::Draw(void)
 	// インスタンシングの描いた数を数え直す
 	CInstancingRenderer::GetInstance()->BeginFrame();
 
-	// 全オブジェクト描画処理 ( インスタンシングも描画番号ごとにここで描く )
+	// 3D のオブジェクトを描く画面へ描画 ( インスタンシングも描画番号ごとにここで描く )
 	{
 		CProfiler::CScope scope("オブジェクト描画");
-		CObjectManager::GetInstance()->Draw();
+		CObjectManager::GetInstance()->Draw(0, CGameObject::PRIORITY_UI);
 	}
+
+	// 光るモデル ( キャラクターの光・残像 ) を 3D の上に重ねる
+	CGhostRenderer::GetInstance()->Draw();
 
 	// 当たり判定の形を描画 ( オブジェクトの描画中にためた線 )
 	CPhysicsDebugRenderer::GetInstance()->Draw();
+
+	// 3D を描いた画面をバックバッファへ写す
+	{
+		CProfiler::CScope scope("画面へ写す");
+		DrawSceneToBackBuffer();
+	}
+
+	// UI はバックバッファへ直接描く
+	{
+		CProfiler::CScope scope("UI描画");
+		CObjectManager::GetInstance()->Draw(CGameObject::PRIORITY_UI, CGameObject::PRIORITY_MAX);
+	}
 
 	// シーンの描画処理
 	CScene* pScene = CManager::GetInstance()->GetSceneRaw();
@@ -277,8 +315,8 @@ void CRenderer::Draw(void)
 //=========================================================
 void CRenderer::BeginRender(void)
 {
-	// 描画先の設定
-	ID3D11RenderTargetView* pRTV = m_pRenderTargetView.Get();
+	// 描画先は 3D を描く画面 ( 最後にバックバッファへ写す )
+	ID3D11RenderTargetView* pRTV = m_sceneTarget.pRTV.Get();
 	m_pContext->OMSetRenderTargets(1, &pRTV, m_pDepthStencilView.Get());
 
 	// ビューポートの設定
@@ -728,4 +766,108 @@ HRESULT CRenderer::CreateMaterialBuffer(void)
 	desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
 
 	return m_pDevice->CreateBuffer(&desc, nullptr, &m_pMaterialBuffer);
+}
+//=========================================================
+// 画面と同じ大きさの描画先テクスチャを作る
+//=========================================================
+HRESULT CRenderer::CreateScreenTarget(ScreenTarget& outTarget)
+{
+	outTarget = ScreenTarget();
+
+	// 描き込めて、シェーダーで読めるテクスチャ ( バックバッファと同じ形式 )
+	D3D11_TEXTURE2D_DESC texDesc = {};
+	texDesc.Width = SCREEN_WIDTH;
+	texDesc.Height = SCREEN_HEIGHT;
+	texDesc.MipLevels = 1;
+	texDesc.ArraySize = 1;
+	texDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	texDesc.SampleDesc.Count = 1;
+	texDesc.Usage = D3D11_USAGE_DEFAULT;
+	texDesc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+	if (FAILED(m_pDevice->CreateTexture2D(&texDesc, nullptr, &outTarget.pTexture))) return E_FAIL;
+
+	if (FAILED(m_pDevice->CreateRenderTargetView(outTarget.pTexture.Get(), nullptr, &outTarget.pRTV))) return E_FAIL;
+	if (FAILED(m_pDevice->CreateShaderResourceView(outTarget.pTexture.Get(), nullptr, &outTarget.pSRV))) return E_FAIL;
+
+	return S_OK;
+}
+//=========================================================
+// 画面全体の四角形を作る ( 座標は -1～1 の画面座標そのまま )
+//=========================================================
+HRESULT CRenderer::CreateScreenQuad(void)
+{
+	VERTEX_3D aVtx[4] = {};
+	aVtx[0].pos = D3DXVECTOR3(-1.0f, 1.0f, 0.0f);
+	aVtx[1].pos = D3DXVECTOR3(1.0f, 1.0f, 0.0f);
+	aVtx[2].pos = D3DXVECTOR3(-1.0f, -1.0f, 0.0f);
+	aVtx[3].pos = D3DXVECTOR3(1.0f, -1.0f, 0.0f);
+	aVtx[0].tex = D3DXVECTOR2(0.0f, 0.0f);
+	aVtx[1].tex = D3DXVECTOR2(1.0f, 0.0f);
+	aVtx[2].tex = D3DXVECTOR2(0.0f, 1.0f);
+	aVtx[3].tex = D3DXVECTOR2(1.0f, 1.0f);
+	for (auto& vtx : aVtx)
+	{
+		vtx.nor = D3DXVECTOR3(0.0f, 0.0f, -1.0f);
+		vtx.col = COLOR_WHITE;
+	}
+
+	D3D11_BUFFER_DESC desc = {};
+	desc.ByteWidth = sizeof(aVtx);
+	desc.Usage = D3D11_USAGE_IMMUTABLE;
+	desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+
+	D3D11_SUBRESOURCE_DATA initData = {};
+	initData.pSysMem = aVtx;
+	return m_pDevice->CreateBuffer(&desc, &initData, &m_pScreenVtxBuffer);
+}
+//=========================================================
+// テクスチャを画面全体に描く
+//=========================================================
+void CRenderer::DrawFullScreen(ID3D11ShaderResourceView* pSRV, CShader* pShader)
+{
+	if (pSRV == nullptr || m_pScreenVtxBuffer.Get() == nullptr) return;
+
+	// シェーダー ( 無ければ写すだけ )
+	if (pShader == nullptr) pShader = m_pShaderScreen.get();
+	pShader->Set(m_pContext.Get());
+
+	// ワイヤーフレーム中でも画面全体は普通に描く
+	m_pContext->RSSetState(m_pRasterizerState[RASTER_CULL_NONE].Get());
+	SetDepthState(DEPTH_DISABLE);
+	SetSamplerState(SAMPLER_LINEAR_CLAMP, 0);
+
+	m_pContext->PSSetShaderResources(0, 1, &pSRV);
+
+	UINT stride = sizeof(VERTEX_3D);
+	UINT offset = 0;
+	ID3D11Buffer* pVtxBuffer = m_pScreenVtxBuffer.Get();
+	m_pContext->IASetVertexBuffers(0, 1, &pVtxBuffer, &stride, &offset);
+	m_pContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+	m_pContext->Draw(4, 0);
+
+	// 描画先に戻す時にぶつからないように外す ( 代わりに白 )
+	ID3D11ShaderResourceView* pWhite = m_pWhiteTexture.Get();
+	m_pContext->PSSetShaderResources(0, 1, &pWhite);
+
+	// 標準のステートに戻す
+	SetRasterizerState(RASTER_CULL_BACK);
+	SetDepthState(DEPTH_ENABLE);
+	SetSamplerState(SAMPLER_LINEAR_WRAP, 0);
+}
+//=========================================================
+// 3D を描いた画面をバックバッファへ写す
+//=========================================================
+void CRenderer::DrawSceneToBackBuffer(void)
+{
+	// ブラーをかける ( かけない時は 3D を描いた画面のまま )
+	ID3D11ShaderResourceView* pScreen = CBlurRenderer::GetInstance()->Apply(m_sceneTarget.pSRV.Get());
+
+	// 描画先をバックバッファへ ( 深度は UI 用にそのまま使う )
+	ID3D11RenderTargetView* pRTV = m_pRenderTargetView.Get();
+	m_pContext->OMSetRenderTargets(1, &pRTV, m_pDepthStencilView.Get());
+
+	// 上書きで写す
+	SetBlendState(BLEND_NONE);
+	DrawFullScreen(pScreen);
+	SetBlendState(BLEND_ALPHA);
 }

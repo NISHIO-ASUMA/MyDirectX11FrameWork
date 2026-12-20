@@ -116,10 +116,20 @@ void CObjectManager::Update(void)
 //=========================================================
 void CObjectManager::Draw(void)
 {
+	Draw(0, CGameObject::PRIORITY_MAX);
+}
+//=========================================================
+// Œˆ‚ß‚½”ÍˆÍ‚Ì•`‰æ”Ô†‚¾‚¯•`‰æ‚·‚é
+//=========================================================
+void CObjectManager::Draw(int nStart, int nEnd)
+{
+	nStart = (std::max)(nStart, 0);
+	nEnd = (std::min)(nEnd, static_cast<int>(CGameObject::PRIORITY_MAX));
+
 	// •`‰æ”Ô†‚Ì¬‚³‚¢‡‚É•`‰æ
-	for (auto& list : m_ObjectList)
+	for (int nPriority = nStart; nPriority < nEnd; nPriority++)
 	{
-		for (auto& pObject : list)
+		for (auto& pObject : m_ObjectList[nPriority])
 		{
 			if (pObject) pObject->DrawComponent();
 		}

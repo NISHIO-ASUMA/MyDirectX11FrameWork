@@ -68,6 +68,16 @@ public:
 		SAMPLER_MAX
 	};
 
+	//*************************
+	// 画面と同じ大きさの描画先テクスチャ
+	//*************************
+	struct ScreenTarget
+	{
+		ComPtr<ID3D11Texture2D> pTexture;		// テクスチャ
+		ComPtr<ID3D11RenderTargetView> pRTV;	// 描き込む時のビュー
+		ComPtr<ID3D11ShaderResourceView> pSRV;	// 読む時のビュー
+	};
+
 	CRenderer();
 	~CRenderer();
 
@@ -91,6 +101,8 @@ public:
 	void OnWireFrame(void);													// ワイヤーフレーム開始
 	void OffWireFrame(void);												// ワイヤーフレーム終了
 	void SetMaterial(const D3DXCOLOR& diffuse, const D3DXCOLOR& emissive = D3DXCOLOR(0.0f, 0.0f, 0.0f, 0.0f));	// マテリアルの設定
+	HRESULT CreateScreenTarget(ScreenTarget& outTarget);					// 画面と同じ大きさの描画先テクスチャを作る
+	void DrawFullScreen(ID3D11ShaderResourceView* pSRV, CShader* pShader = nullptr);	// テクスチャを画面全体に描く ( シェーダー無しで写すだけ )
 	void ResetMaterial(void) { SetMaterial(COLOR_WHITE); }					// マテリアルを白に戻す
 
 	ID3D11Device* GetDevice(void) const { return m_pDevice.Get(); }				// デバイスの取得
@@ -105,6 +117,10 @@ public:
 	CComputeShader* GetComputeParticleEmit(void) const { return m_pComputeParticleEmit.get(); }		// GPUパーティクルを出す計算シェーダーの取得
 	CComputeShader* GetComputeParticleUpdate(void) const { return m_pComputeParticleUpdate.get(); }	// GPUパーティクルを動かす計算シェーダーの取得
 	ID3D11ShaderResourceView* GetWhiteTexture(void) const { return m_pWhiteTexture.Get(); }	// 白テクスチャの取得
+	CShader* GetShaderScreen(void) const { return m_pShaderScreen.get(); }				// 画面全体に写すシェーダーの取得
+	ID3D11ShaderResourceView* GetSceneTexture(void) const { return m_sceneTarget.pSRV.Get(); }	// 3D を描いた画面の取得
+	ID3D11RenderTargetView* GetBackBuffer(void) const { return m_pRenderTargetView.Get(); }	// バックバッファの取得
+	ID3D11DepthStencilView* GetDepthStencil(void) const { return m_pDepthStencilView.Get(); }	// 深度ステンシルの取得
 
 private:
 
@@ -118,6 +134,8 @@ private:
 	HRESULT CreateSamplerStates(void);
 	HRESULT CreateWhiteTexture(void);
 	HRESULT CreateMaterialBuffer(void);
+	HRESULT CreateScreenQuad(void);
+	void DrawSceneToBackBuffer(void);	// 3D を描いた画面をバックバッファへ写す
 
 	//*************************
 	// マテリアルの定数バッファ
@@ -150,6 +168,9 @@ private:
 	std::array<ComPtr<ID3D11SamplerState>, SAMPLER_MAX> m_pSamplerState;		// サンプラーステート
 	ComPtr<ID3D11ShaderResourceView> m_pWhiteTexture;	// 白テクスチャ ( テクスチャ無しの時に使う )
 	ComPtr<ID3D11Buffer> m_pMaterialBuffer;				// マテリアルの定数バッファ
+	ComPtr<ID3D11Buffer> m_pScreenVtxBuffer;			// 画面全体の四角形の頂点バッファ
+	std::unique_ptr<CShader> m_pShaderScreen;			// 画面全体に写すシェーダー
+	ScreenTarget m_sceneTarget;							// 3D を描く画面 ( UI は描かない )
 	RASTERIZER m_CurrentRaster;							// 現在のラスタライザー
 	bool m_isWireFrame;									// ワイヤーフレーム中か
 };
