@@ -18,6 +18,11 @@
 #include "Factory/object_x_factory.h"
 #include "Factory/charactor_factory.h"
 #include "Factory/effect_factory.h"
+#include "Factory/mesh_factory.h"
+#include "component/mesh_cylinder_component.h"
+#include "component/mesh_field_component.h"
+#include "component/wave_ride_component.h"
+#include "component/ground_follow_component.h"
 
 //*********************************************************
 // コンポーネントのインクルードファイル
@@ -25,6 +30,8 @@
 #include "component/rigidbody_component.h"
 #include "core/debugproc.h"
 #include "core/manager.h"
+#include "core/camera.h"
+#include "camera/camera_follow_system.h"
 #include "physics/physics_world.h"
 #include "object/object_manager.h"
 #include "component/transform_component.h"
@@ -62,7 +69,12 @@ namespace TITLEINFO
 {
 	constexpr const char* SnowModel = "MapObject/Snow.x";	// 雪ブロックのモデル
 	constexpr const char* GlowTex = "Effect/effect_glow.png";			// 光の丸のテクスチャ
-	constexpr const char* SpriteTex = "Effect/effect_sprite_test.png";	// 連番画像の確認用テクスチャ ( 4×4 )
+	constexpr const char* SpriteTex = "Effect/effect_sprite_test.png";	// 連番画像の確認用テクスチャ
+	constexpr const char* FieldTex = "Field/field_grid.png";			// 地面のテクスチャ
+	constexpr const char* PillarTex = "Effect/effect_pillar.png";		// 光の柱のテクスチャ
+	constexpr int KatanaPart = 15;											// 刀のパーツ番号 ( motionSamurai.txt )
+	const D3DXVECTOR3 KatanaBase = D3DXVECTOR3(0.0f, 5.0f, 0.0f);			// 刃の根元 ( 刀のモデルから見た位置 )
+	const D3DXVECTOR3 KatanaTip = D3DXVECTOR3(0.0f, 34.0f, 1.0f);			// 刃の先
 	constexpr int SnowRow = 10;								// 1段の縦横の数
 	constexpr int SnowLayer = 5;							// 段の数
 	constexpr float SnowStartHeight = 300.0f;				// 一番下の段の高さ
@@ -76,7 +88,10 @@ CTitle::CTitle() : CScene(CScene::MODE_TITLE),
 m_pCharactor(nullptr),
 m_pFountain(nullptr),
 m_pSmoke(nullptr),
-m_pGPUSnow(nullptr)
+m_pGPUSnow(nullptr),
+m_pField(nullptr),
+m_pFollowBox(nullptr),
+m_fFollowAngle(0.0f)
 {
 
 }
@@ -93,10 +108,21 @@ CTitle::~CTitle()
 HRESULT CTitle::Init(void)
 {
 	// 3Dポリゴンの床の生成
-	Object3DFactory::CreatePhysicsPolygon(VECTOR3_NULL, VECTOR3_NULL, D3DXVECTOR2(3000.0f, 3000.0f), COLOR_WHITE, "Select4P.jpg");
+	//Object3DFactory::CreatePhysicsPolygon(VECTOR3_NULL, VECTOR3_NULL, D3DXVECTOR2(3000.0f, 3000.0f), COLOR_BLACK, nullptr);
+
+	// メッシュの確認
+	CreateMeshSample();
 
 	// プレイヤー生成
-	m_pCharactor = CharactorFactory::PhysicsCharactor(D3DXVECTOR3(0.0f, 100.0f, 0.0f), VECTOR3_NULL, "data/MOTION/PlayerMotion.txt");
+	m_pCharactor = CharactorFactory::PhysicsCharactor(D3DXVECTOR3(0.0f, 100.0f, 0.0f), VECTOR3_NULL, "data/MOTION/motionSamurai.txt");
+
+	// キャラクターを後ろから追いかけるカメラ
+	CTransformComponent* pCharaTransform = nullptr;
+	CCamera* pCamera = CManager::GetInstance()->GetCamera();
+	if (pCamera && m_pCharactor && m_pCharactor->TryGetComponent(pCharaTransform))
+	{
+		pCamera->CreateSystem<CCameraFollowSystem>(pCharaTransform);
+	}
 
 	// ビルボードの確認
 	CreateBillboardSample();
@@ -107,6 +133,8 @@ HRESULT CTitle::Init(void)
 	// GPUパーティクルの確認
 	//CreateGPUParticleSample();
 
+	//CreateAnimSample();
+
 	return S_OK;
 }
 //=========================================================
@@ -114,7 +142,9 @@ HRESULT CTitle::Init(void)
 //=========================================================
 void CTitle::Uninit(void)
 {
-
+	// キャラクターが消えるので追いかけるカメラを外す
+	CCamera* pCamera = CManager::GetInstance()->GetCamera();
+	if (pCamera) pCamera->RemoveSystem<CCameraFollowSystem>();
 }
 //=========================================================
 // 更新処理
@@ -143,13 +173,31 @@ void CTitle::Update(void)
 	UpdateFlashSample();
 
 	// 画面のブラーの確認
-	UpdateBlurSample();
+	//UpdateBlurSample();
 
 	// キャラクターが光る確認
-	UpdateGlowSample();
+	//UpdateGlowSample();
 
 	// 残像の確認
-	UpdateAfterImageSample();
+	//UpdateAfterImageSample();
+
+	// 地面の起伏の確認
+	UpdateFieldSample();
+
+	// 地面の波の確認
+	UpdateWaveSample();
+
+	// 地面に沿わせる確認
+	UpdateGroundFollowSample();
+
+	// 剣の軌跡の確認
+	UpdateTrailSample();
+
+	// たたきつけの確認
+	UpdateSlamSample();
+
+	// カメラの確認
+	UpdateCameraSample();
 
 	// プレイヤーの確認 
 	CCharacterComponent* pCharacter = nullptr;
@@ -255,6 +303,244 @@ void CTitle::CreateAnimSample(void)
 			setting.loop = Tween::LOOP_PINGPONG;
 			pColor->PlayTo(D3DXCOLOR(1.0f, 0.3f, 0.3f, 1.0f), setting);
 		}
+	}
+}
+//=========================================================
+// メッシュの確認用オブジェクトを作る
+//=========================================================
+void CTitle::CreateMeshSample(void)
+{
+	// 起伏のある地面 ( 100 x 100 マス・1マス5 / 波がなめらかに見えるよう細かくする )
+	MeshFactory::FieldDesc field;
+	field.field.nDivX = 100;
+	field.field.nDivZ = 100;
+	field.field.blockSize = D3DXVECTOR2(5.0f, 5.0f);
+	field.mesh.texName = TITLEINFO::FieldTex;
+	field.mesh.texRepeat = D3DXVECTOR2(10.0f, 10.0f);
+	field.noise.fAmplitude = 15.0f;
+	field.noise.fScale = 0.01f;
+	field.noise.nSeed = 1;
+	field.hills.push_back({ D3DXVECTOR2(120.0f, -120.0f), 120.0f, 60.0f });		// 丘
+	field.hills.push_back({ D3DXVECTOR2(-120.0f, -100.0f), 80.0f, -30.0f });	// くぼみ
+	m_pField = MeshFactory::CreateField(VECTOR3_NULL, field);
+
+	// 地面の高さを取る ( 無ければ 0 )
+	CMeshFieldComponent* pField = nullptr;
+	if (m_pField) m_pField->TryGetComponent(pField);
+	auto GetGroundY = [pField](float fX, float fZ)
+		{
+			float fHeight = 0.0f;
+			if (pField) pField->GetHeightAt(D3DXVECTOR3(fX, 0.0f, fZ), fHeight);
+			return fHeight;
+		};
+
+	// 背景の壁
+	MeshFactory::CylinderDesc wall;
+	wall.cylinder.fRadius = 350.0f;
+	wall.cylinder.fHeight = 250.0f;
+	wall.cylinder.nDivRound = 32;
+	wall.mesh.texName = TITLEINFO::FieldTex;
+	wall.mesh.texRepeat = D3DXVECTOR2(32.0f, 4.0f);
+	wall.mesh.face = Mesh::FACE_INSIDE;
+	wall.mesh.col = D3DXCOLOR(0.6f, 0.7f, 1.0f, 1.0f);
+	MeshFactory::CreateCylinder(D3DXVECTOR3(0.0f, -50.0f, 0.0f), wall);
+
+	// 地面の輪
+	MeshFactory::CreateRing(D3DXVECTOR3(150.0f, GetGroundY(150.0f, 150.0f) + 1.0f, 150.0f), 30.0f, 60.0f, D3DXCOLOR(0.3f, 0.9f, 1.0f, 0.8f), 32);
+
+	// 光の柱 ( 光るシェーダーで模様を上へ流し、上下の端をぼかす )
+	MeshFactory::CylinderDesc pillar;
+	pillar.cylinder.fRadius = 30.0f;
+	pillar.cylinder.fHeight = 150.0f;
+	pillar.cylinder.nDivRound = 32;
+	pillar.mesh.texName = TITLEINFO::PillarTex;
+	pillar.mesh.texRepeat = D3DXVECTOR2(2.0f, 1.0f);
+	pillar.mesh.face = Mesh::FACE_BOTH;
+	pillar.mesh.blend = CRenderer::BLEND_ADD;
+	pillar.mesh.depth = CRenderer::DEPTH_NOWRITE;
+	pillar.mesh.col = D3DXCOLOR(0.4f, 0.8f, 1.0f, 0.9f);
+	pillar.mesh.isGlow = true;
+	pillar.mesh.uvScroll = D3DXVECTOR2(0.002f, 0.012f);
+	pillar.mesh.edgeFade = D3DXVECTOR4(0.0f, 0.0f, 0.5f, 0.15f);
+	pillar.mesh.fIntensity = 1.5f;
+	pillar.priority = CGameObject::PRIORITY_EFFECT;
+	MeshFactory::CreateCylinder(D3DXVECTOR3(-150.0f, GetGroundY(-150.0f, 150.0f), 150.0f), pillar);
+}
+//=========================================================
+// 地面の起伏の確認 ( L : 足元に丘を盛る / ; : 起伏を消す )
+//=========================================================
+void CTitle::UpdateFieldSample(void)
+{
+	CMeshFieldComponent* pField = nullptr;
+	if (m_pField == nullptr || !m_pField->TryGetComponent(pField)) return;
+
+	// キャラクターの足元
+	CTransformComponent* pTransform = nullptr;
+	if (m_pCharactor == nullptr || !m_pCharactor->TryGetComponent(pTransform)) return;
+	const D3DXVECTOR3 pos = pTransform->GetWorldPos();
+
+	// 足元の地面の高さと向き
+	float fHeight = 0.0f;
+	D3DXVECTOR3 nor(0.0f, 1.0f, 0.0f);
+	const bool isOnField = pField->GetHeightAt(pos, fHeight);
+	pField->GetNormalAt(pos, nor);
+	CDebugproc::GetInstance()->Print("[FIELD] 地面の上:%d 足元の高さ:%.1f 足の高さ:%.1f 向き:(%.2f, %.2f, %.2f) L:丘を盛る ;:平らに\n",
+		isOnField, fHeight, pos.y, nor.x, nor.y, nor.z);
+
+	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
+	if (pKeyboard == nullptr) return;
+
+	// 足元に丘を盛る ( 地面は原点にあるので位置はそのまま使う )
+	if (pKeyboard->GetTrigger(DIK_L))
+	{
+		pField->AddHill({ D3DXVECTOR2(pos.x, pos.z), 80.0f, 20.0f });
+		pField->RebuildCollider();
+	}
+
+	// 起伏を消す
+	if (pKeyboard->GetTrigger(DIK_SEMICOLON))
+	{
+		pField->ClearHeight();
+		pField->RebuildCollider();
+	}
+}
+//=========================================================
+// 地面の波の確認 ( O : ボスのたたきつけ / P : 足元に小さい波 )
+//=========================================================
+void CTitle::UpdateWaveSample(void)
+{
+	CMeshFieldComponent* pField = nullptr;
+	if (m_pField == nullptr || !m_pField->TryGetComponent(pField)) return;
+
+	// キャラクターの足元と波に乗っているか
+	CTransformComponent* pTransform = nullptr;
+	CWaveRideComponent* pRide = nullptr;
+	if (m_pCharactor == nullptr || !m_pCharactor->TryGetComponent(pTransform)) return;
+	m_pCharactor->TryGetComponent(pRide);
+	const D3DXVECTOR3 pos = pTransform->GetWorldPos();
+
+	CDebugproc::GetInstance()->Print("[WAVE] 波の数:%d 足元の波:%.1f 乗っている:%d O:たたきつけ P:足元に波\n",
+		pField->GetNumWave(), pRide ? pRide->GetWave() : 0.0f, pRide ? pRide->IsRide() : 0);
+
+	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
+	if (pKeyboard == nullptr) return;
+
+	// ボスのたたきつけ ( 奥から大きくゆっくり )
+	if (pKeyboard->GetTrigger(DIK_O))
+	{
+		Mesh::WaveParam wave;
+		wave.fHeight = 3.0f;
+		wave.fSpeed = 6.0f;
+		wave.fWaveLength = 60.0f;
+		wave.nNumWave = 4;
+		wave.nLife = 60;
+		EffectFactory::CreateGroundWave(D3DXVECTOR3(0.0f, 0.0f, -150.0f), wave);
+	}
+
+	// 足元に小さい波
+	if (pKeyboard->GetTrigger(DIK_P))
+	{
+		EffectFactory::CreateGroundWave(pos, 5.0f, 60);
+	}
+}
+//=========================================================
+// カメラの確認 ( F6 : 自由カメラの切り替え )
+//=========================================================
+void CTitle::UpdateCameraSample(void)
+{
+	CCamera* pCamera = CManager::GetInstance()->GetCamera();
+	if (pCamera == nullptr) return;
+
+	CDebugproc::GetInstance()->Print("[CAMERA] 自由カメラ:%d システム:%d F6:切り替え\n", pCamera->IsFreeMode(), pCamera->GetNumSystem());
+
+	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
+	if (pKeyboard && pKeyboard->GetTrigger(DIK_F6))
+	{
+		pCamera->SetFreeMode(!pCamera->IsFreeMode());
+	}
+}
+//=========================================================
+// たたきつけの確認 ( T : 奥でボスのたたきつけ / R : キャラクターの前で弱いたたきつけ )
+//=========================================================
+void CTitle::UpdateSlamSample(void)
+{
+	CDebugproc::GetInstance()->Print("[SLAM] T:奥で強く R:前で弱く\n");
+
+	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
+	if (pKeyboard == nullptr) return;
+
+	// 奥でボスのたたきつけ
+	if (pKeyboard->GetTrigger(DIK_T))
+	{
+		EffectFactory::CreateGroundSlam(D3DXVECTOR3(0.0f, 0.0f, -150.0f), 1.0f);
+	}
+
+	// キャラクターの前で弱いたたきつけ
+	CTransformComponent* pTransform = nullptr;
+	if (pKeyboard->GetTrigger(DIK_R) && m_pCharactor && m_pCharactor->TryGetComponent(pTransform))
+	{
+		// モデルの正面は -Z
+		const D3DXVECTOR3 front = -pTransform->GetForward();
+		EffectFactory::CreateGroundSlam(pTransform->GetWorldPos() + front * 60.0f, 0.5f);
+	}
+}
+//=========================================================
+// 剣の軌跡の確認 ( I : 攻撃 [2] / M : コンボ [7] )
+//=========================================================
+void CTitle::UpdateTrailSample(void)
+{
+	CDebugproc::GetInstance()->Print("[TRAIL] I:攻撃 M:コンボ\n");
+
+	CPlayerComponent* pPlayer = nullptr;
+	CMotionComponent* pMotion = nullptr;
+	if (m_pCharactor == nullptr || !m_pCharactor->TryGetComponent(pPlayer) || !m_pCharactor->TryGetComponent(pMotion)) return;
+
+	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
+	if (pKeyboard == nullptr || pPlayer->IsAction()) return;
+
+	// 押したモーションを最後まで再生して、その間だけ軌跡を出す
+	int nMotion = -1;
+	if (pKeyboard->GetTrigger(DIK_I)) nMotion = 2;
+	if (pKeyboard->GetTrigger(DIK_M)) nMotion = 7;
+	if (nMotion < 0) return;
+
+	pPlayer->PlayAction(nMotion);
+	EffectFactory::StartSwordTrail(m_pCharactor, TITLEINFO::KatanaPart, TITLEINFO::KatanaBase, TITLEINFO::KatanaTip, pMotion->GetTotalFrame());
+}
+//=========================================================
+// 地面に沿わせる確認 ( 箱が丘の周りを回る / U : 地形に沿う衝撃波 / Y : 平らな衝撃波 )
+//=========================================================
+void CTitle::UpdateGroundFollowSample(void)
+{
+	// 丘の周りを回る箱 ( 横だけ動かすと高さと傾きは地面に合う )
+	CTransformComponent* pBox = nullptr;
+	if (m_pFollowBox && m_pFollowBox->TryGetComponent(pBox))
+	{
+		m_fFollowAngle += 0.01f;
+		const D3DXVECTOR3 now = pBox->GetPos();
+		pBox->SetPosition(D3DXVECTOR3(120.0f + sinf(m_fFollowAngle) * 130.0f, now.y, -120.0f + cosf(m_fFollowAngle) * 130.0f), false);
+	}
+
+	// キャラクターの足元
+	CTransformComponent* pTransform = nullptr;
+	if (m_pCharactor == nullptr || !m_pCharactor->TryGetComponent(pTransform)) return;
+	const D3DXVECTOR3 pos = pTransform->GetWorldPos();
+
+	CDebugproc::GetInstance()->Print("[FOLLOW] U:地形に沿う衝撃波 Y:平らな衝撃波\n");
+
+	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
+	if (pKeyboard == nullptr) return;
+
+	// 地形に沿う衝撃波
+	if (pKeyboard->GetTrigger(DIK_U))
+	{
+		EffectFactory::CreateShockwave(pos, D3DXCOLOR(1.0f, 0.8f, 0.5f, 1.0f), 250.0f, 45);
+	}
+
+	// 平らな衝撃波 ( くらべる用 )
+	if (pKeyboard->GetTrigger(DIK_Y))
+	{
+		EffectFactory::CreateShockwave(pos + D3DXVECTOR3(0.0f, 2.0f, 0.0f), D3DXCOLOR(0.5f, 0.8f, 1.0f, 1.0f), 250.0f, 45, false);
 	}
 }
 //=========================================================
@@ -431,12 +717,12 @@ void CTitle::CreateGPUParticleSample(void)
 	desc.fSpeedMin = 1.0f;
 	desc.fSpeedMax = 2.0f;
 	desc.nLifeMin = 360;
-	desc.nLifeMax = 400;
-	desc.fSizeMin = 2.0f;
-	desc.fSizeMax = 5.0f;
+	desc.nLifeMax = 700;
+	desc.fSizeMin = 5.0f;
+	desc.fSizeMax = 20.0f;
 	desc.fEndScale = 1.0f;
-	desc.startCol = D3DXCOLOR(1.0f, 1.0f, 1.0f, 0.8f);
-	desc.endCol = D3DXCOLOR(1.0f, 1.0f, 1.0f, 0.0f);
+	desc.startCol = D3DXCOLOR(1.0f, 1.0f, 1.0f, 1.0f);
+	desc.endCol = D3DXCOLOR(1.0f, 1.0f, 1.0f, 0.9f);
 	desc.ease = Tween::EASE_IN_CUBIC;
 	desc.pTexName = TITLEINFO::GlowTex;
 	m_pGPUSnow = EffectFactory::CreateParticleEmitter(D3DXVECTOR3(0.0f, 700.0f, 0.0f), desc);
@@ -508,8 +794,8 @@ void CTitle::UpdateBlurSample(void)
 		if (pBlur->GetParam().fAlpha <= 0.0f)
 		{
 			// 画面の真ん中から外へ流れる残像
-			param.fAlpha = 0.66f;
-			param.fScale = 1.01f;
+			param.fAlpha = 0.95f;
+			param.fScale = 1.02f;
 		}
 		pBlur->SetParam(param);
 	}

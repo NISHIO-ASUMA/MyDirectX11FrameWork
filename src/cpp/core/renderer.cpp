@@ -62,6 +62,7 @@ m_pWhiteTexture(nullptr),
 m_pMaterialBuffer(nullptr),
 m_pScreenVtxBuffer(nullptr),
 m_pShaderScreen(nullptr),
+m_pShaderMeshEffect(nullptr),
 m_sceneTarget(),
 m_CurrentRaster(RASTER_CULL_BACK),
 m_isWireFrame(false)
@@ -146,6 +147,10 @@ HRESULT CRenderer::Init(HWND hWnd, BOOL /*bWindow*/)
 	m_pShaderScreen = std::make_unique<CShader>();
 	if (FAILED(m_pShaderScreen->Init(m_pDevice.Get(), "data/SHADER/screen.hlsl"))) return E_FAIL;
 
+	// 光るメッシュ用シェーダーの読み込み
+	m_pShaderMeshEffect = std::make_unique<CShader>();
+	if (FAILED(m_pShaderMeshEffect->Init(m_pDevice.Get(), "data/SHADER/mesh_effect3d.hlsl"))) return E_FAIL;
+
 	return S_OK;
 }
 //=========================================================
@@ -198,6 +203,11 @@ void CRenderer::Uninit(void)
 	{
 		m_pShaderScreen->Uninit();
 		m_pShaderScreen.reset();
+	}
+	if (m_pShaderMeshEffect)
+	{
+		m_pShaderMeshEffect->Uninit();
+		m_pShaderMeshEffect.reset();
 	}
 
 	// 3D を描く画面・画面全体の四角形の破棄

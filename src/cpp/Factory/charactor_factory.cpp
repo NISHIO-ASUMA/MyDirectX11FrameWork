@@ -14,6 +14,7 @@
 #include "component/rigidbody_component.h"
 #include "component/character_component.h"
 #include "component/player_component.h"
+#include "component/wave_ride_component.h"
 #include "object/object_manager.h"
 
 //=========================================================
@@ -80,6 +81,13 @@ CGameObject* CharactorFactory::PhysicsCharactor(const D3DXVECTOR3& pos, const D3
 
 	// プレイヤーコンポーネントの追加
 	if (pObject->AddComponent<CPlayerComponent>() == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	// 地面の波に乗るコンポーネントの追加
+	if (pObject->AddComponent<CWaveRideComponent>() == nullptr)
 	{
 		pObject->SetDeath();
 		return nullptr;

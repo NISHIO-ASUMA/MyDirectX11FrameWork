@@ -46,6 +46,15 @@ public:
 	void Uninit(void) override;
 	void Update(void) override;
 
+	/// <summary>
+	/// 攻撃などのモーションを最後まで再生する ( その間は動かない・モーションを切り替えない )
+	/// </summary>
+	/// <param name="nMotion">モーション番号 ( ループしない物 )</param>
+	/// <param name="nBlendFrame">切り替えにかけるフレーム数</param>
+	void PlayAction(int nMotion, int nBlendFrame = 5);
+
+	bool IsAction(void) const { return m_isAction; }	// 攻撃などのモーション中か
+
 private:
 
 	//*************************
@@ -61,4 +70,6 @@ private:
 
 	CCharacterComponent* m_pCharacter;	// 動かすキャラクター
 	CMotionComponent* m_pMotion;		// モーション ( 無くても動く )
+	int m_nActionMotion;				// 再生中の攻撃などのモーション番号
+	bool m_isAction;					// 攻撃などのモーション中か
 };

@@ -25,7 +25,9 @@
 //=========================================================
 CPlayerComponent::CPlayerComponent() : CComponent(),
 m_pCharacter(nullptr),
-m_pMotion(nullptr)
+m_pMotion(nullptr),
+m_nActionMotion(-1),
+m_isAction(false)
 {
 	// キャラクターより先に入力を渡す
 	SetPriority(PRIORITY_NONE);
@@ -67,6 +69,17 @@ void CPlayerComponent::Uninit(void)
 void CPlayerComponent::Update(void)
 {
 	if (m_pCharacter == nullptr) return;
+
+	// 攻撃などのモーション中は動かない ( 終わるか別のモーションになったら戻る )
+	if (m_isAction)
+	{
+		m_pCharacter->Move(VECTOR3_NULL);
+
+		const bool isEnd = m_pMotion == nullptr || m_pMotion->IsFinish() || m_pMotion->GetMotionType() != m_nActionMotion;
+		if (!isEnd) return;
+
+		m_isAction = false;
+	}
 
 	// 移動
 	m_pCharacter->Move(GetInputDir());
@@ -113,6 +126,19 @@ D3DXVECTOR3 CPlayerComponent::GetInputDir(void) const
 	D3DXVec3Normalize(&dir, &dir);
 
 	return dir;
+}
+//=========================================================
+// 攻撃などのモーションを最後まで再生する
+//=========================================================
+void CPlayerComponent::PlayAction(int nMotion, int nBlendFrame)
+{
+	if (m_pMotion == nullptr || nMotion < 0 || nMotion >= m_pMotion->GetMotionCount()) return;
+
+	// 最初から再生して、最後まで切り替えない
+	m_pMotion->SetMotion(nMotion, nBlendFrame, true);
+	m_pMotion->SetLoop(false);
+	m_nActionMotion = nMotion;
+	m_isAction = true;
 }
 //=========================================================
 // モーションの切り替え

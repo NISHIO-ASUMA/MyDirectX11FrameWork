@@ -560,6 +560,28 @@ void CRigidBodyComponent::SetGravityFactor(float fGravityFactor)
 	pBodyInterface->SetGravityFactor(m_bodyID, fGravityFactor);
 }
 //=========================================================
+// 形を変える
+//=========================================================
+bool CRigidBodyComponent::SetShape(const ColliderShape& shape)
+{
+	// 三角形そのままの形は動く剛体には使えない
+	if (shape.type == ColliderShape::TYPE_MESH && m_desc.motion == MOTION_DYNAMIC) return false;
+
+	JPH::BodyInterface* pBodyInterface = GetBodyInterface();
+	if (pBodyInterface == nullptr || m_bodyID.IsInvalid()) return false;
+
+	// 形の生成
+	JPH::ShapeRefC pShape = shape.CreateJoltShape();
+	if (pShape == nullptr) return false;
+
+	// 物理で動く物だけ重さを計算し直して起こす
+	const bool isDynamic = (m_desc.motion == MOTION_DYNAMIC);
+	pBodyInterface->SetShape(m_bodyID, pShape.GetPtr(), isDynamic, isDynamic ? JPH::EActivation::Activate : JPH::EActivation::DontActivate);
+
+	m_desc.shape = shape;
+	return true;
+}
+//=========================================================
 // 物理世界での位置
 //=========================================================
 D3DXVECTOR3 CRigidBodyComponent::GetPosition(void) const

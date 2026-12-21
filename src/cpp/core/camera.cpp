@@ -15,7 +15,7 @@
 //*********************************************************
 #include <cmath>
 #include "core/manager.h"
-#include "core/input.h"
+#include "camera/camera_mouse_system.h"
 
 //*********************************************************
 // 定数名前空間宣言
@@ -27,11 +27,6 @@ namespace CAMERAINFO
 	constexpr float Near = 10.0f;				// 描画する一番近い距離
 	constexpr float Far = 6000.0f;				// 描画する一番遠い距離
 	constexpr UINT BufferSlot = 0;				// 定数バッファのスロット
-	constexpr float MAX_VIEWUP = 3.0f;			// カメラの角度制限値 ( 上 )
-	constexpr float MAX_VIEWDOWN = 0.1f;		// カメラの角度制限値 ( 下 )
-	constexpr float MOUSE_SPEED = 0.01f;		// マウスの回転の速さ
-	constexpr float WHEEL_SPEED = 20.0f;		// ホイール1目盛りで動く距離
-	constexpr float MIN_DISTANCE = 50.0f;		// 一番近づける距離
 
 	const D3DXVECTOR3 InitPos = { 0.0f, 800.0f, -500.0f };		// カメラ初期座標
 	const D3DXVECTOR3 InitVecU = { 0.0f, 1.0f, 0.0f };			// 上方向ベクトル
@@ -41,7 +36,9 @@ namespace CAMERAINFO
 // コンストラクタ
 //=========================================================
 CCamera::CCamera() : m_Camera{},
-m_pConstantBuffer(nullptr)
+m_pConstantBuffer(nullptr),
+m_systems(),
+m_isFreeMode(false)
 {
 
 }
@@ -83,6 +80,9 @@ HRESULT CCamera::Init(ID3D11Device* pDevice)
 		return E_FAIL;
 	}
 
+	// マウス操作は最初から入れておく
+	CreateSystem<CCameraMouseSystem>();
+
 	return S_OK;
 }
 //=========================================================
@@ -90,6 +90,9 @@ HRESULT CCamera::Init(ID3D11Device* pDevice)
 //=========================================================
 void CCamera::Uninit(void)
 {
+	// カメラシステムを全部外す
+	ClearSystem();
+
 	// 定数バッファの破棄
 	m_pConstantBuffer.Reset();
 }
@@ -98,23 +101,67 @@ void CCamera::Uninit(void)
 //=========================================================
 void CCamera::Update(void)
 {
-	// マウスでのカメラ操作
-	CInputMouse* pMouse = CManager::GetInstance()->GetMouse();
-	if (pMouse)
+	// 足した順にカメラシステムを更新
+	for (const auto& pSystem : m_systems)
 	{
-		MouseView(pMouse);
-		WheelMouse(pMouse->GetWheel());
+		if (!pSystem->IsEnable() || pSystem->IsRemove()) continue;
+
+		// 自由カメラの時はマウス操作などだけ動かす
+		if (m_isFreeMode && !pSystem->IsFreeUpdate()) continue;
+
+		pSystem->Update(m_Camera.posV, m_Camera.posR, m_Camera.rot, m_Camera.fDistance);
 	}
 
 	// 角度の正規化
-	if (m_Camera.rot.y > D3DX_PI)
+	m_Camera.rot.y = CCameraSystemBase::NormalAngle(m_Camera.rot.y);
+
+	// 終わったシステムを外す
+	RemoveEndSystem();
+}
+//=========================================================
+// カメラシステムを足す
+//=========================================================
+CCameraSystemBase* CCamera::AddSystem(std::unique_ptr<CCameraSystemBase> pSystem)
+{
+	if (pSystem == nullptr) return nullptr;
+
+	// 初期化できなければ足さない
+	if (FAILED(pSystem->Init()))
 	{
-		m_Camera.rot.y -= CAMERAINFO::NorRot;
+		pSystem->Uninit();
+		return nullptr;
 	}
-	else if (m_Camera.rot.y < -D3DX_PI)
+
+	// 所有権をカメラへ移す
+	CCameraSystemBase* pResult = pSystem.get();
+	m_systems.push_back(std::move(pSystem));
+
+	return pResult;
+}
+//=========================================================
+// カメラシステムを全部外す
+//=========================================================
+void CCamera::ClearSystem(void)
+{
+	for (const auto& pSystem : m_systems)
 	{
-		m_Camera.rot.y += CAMERAINFO::NorRot;
+		pSystem->Uninit();
 	}
+	m_systems.clear();
+}
+//=========================================================
+// 終わった・外してもらうシステムを外す
+//=========================================================
+void CCamera::RemoveEndSystem(void)
+{
+	auto itr = std::remove_if(m_systems.begin(), m_systems.end(), [](const std::unique_ptr<CCameraSystemBase>& pSystem)
+	{
+		if (!pSystem->IsEnd() && !pSystem->IsRemove()) return false;
+
+		pSystem->Uninit();
+		return true;
+	});
+	m_systems.erase(itr, m_systems.end());
 }
 //=========================================================
 // カメラをセット
@@ -157,70 +204,6 @@ void CCamera::UpdateMatrix(void)
 		CAMERAINFO::Far);
 }
 //=========================================================
-// マウス操作の視点移動
-//=========================================================
-void CCamera::MouseView(CInputMouse* pMouse)
-{
-	if (pMouse == nullptr) return;
-
-	// 左のALT押しているときのみ
-	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
-	if (pKeyboard == nullptr || !pKeyboard->GetPress(DIK_LALT)) return;
-
-	// 左クリック
-	const bool isLeft = pMouse->GetPress(CInputMouse::MOUSE_LEFT);
-	const bool isRight = pMouse->GetPress(CInputMouse::MOUSE_RIGHT);
-	if (!isLeft && !isRight) return;
-
-	// マウスの移動量から回転量を更新
-	const D3DXVECTOR2 move = pMouse->GetMouseVelocity();
-	m_Camera.rot.y += move.x * CAMERAINFO::MOUSE_SPEED;
-	m_Camera.rot.x += move.y * CAMERAINFO::MOUSE_SPEED;
-
-	// 上下の回転を制限
-	if (m_Camera.rot.x > CAMERAINFO::MAX_VIEWUP) m_Camera.rot.x = CAMERAINFO::MAX_VIEWUP;
-	if (m_Camera.rot.x < CAMERAINFO::MAX_VIEWDOWN) m_Camera.rot.x = CAMERAINFO::MAX_VIEWDOWN;
-
-	// 横の回転の正規化
-	if (m_Camera.rot.y > D3DX_PI)
-	{
-		m_Camera.rot.y -= CAMERAINFO::NorRot;
-	}
-	else if (m_Camera.rot.y < -D3DX_PI)
-	{
-		m_Camera.rot.y += CAMERAINFO::NorRot;
-	}
-
-	// 座標を更新
-	if (isLeft)
-	{
-		UpdatePosV();
-	}
-	else
-	{
-		UpdatePosR();
-	}
-}
-//=========================================================
-// マウスホイール処理
-//=========================================================
-void CCamera::WheelMouse(int nDelta)
-{
-	if (nDelta == 0) return;
-
-	// 距離の計算
-	m_Camera.fDistance -= CAMERAINFO::WHEEL_SPEED * (static_cast<float>(nDelta) / static_cast<float>(WHEEL_DELTA));
-
-	// 近づきすぎないようにする
-	if (m_Camera.fDistance < CAMERAINFO::MIN_DISTANCE)
-	{
-		m_Camera.fDistance = CAMERAINFO::MIN_DISTANCE;
-	}
-
-	// 注視点はそのままで視点を動かす
-	UpdatePosV();
-}
-//=========================================================
 // 視点と注視点から角度と距離を求める
 //=========================================================
 void CCamera::CalcRotFromPos(void)
@@ -234,22 +217,4 @@ void CCamera::CalcRotFromPos(void)
 	m_Camera.rot.x = acosf(dir.y);
 	m_Camera.rot.y = atan2f(dir.x, dir.z);
 	m_Camera.rot.z = 0.0f;
-}
-//=========================================================
-// 視点を求める
-//=========================================================
-void CCamera::UpdatePosV(void)
-{
-	m_Camera.posV.x = m_Camera.posR.x - sinf(m_Camera.rot.x) * sinf(m_Camera.rot.y) * m_Camera.fDistance;
-	m_Camera.posV.y = m_Camera.posR.y - cosf(m_Camera.rot.x) * m_Camera.fDistance;
-	m_Camera.posV.z = m_Camera.posR.z - sinf(m_Camera.rot.x) * cosf(m_Camera.rot.y) * m_Camera.fDistance;
-}
-//=========================================================
-// 注視点を求める
-//=========================================================
-void CCamera::UpdatePosR(void)
-{
-	m_Camera.posR.x = m_Camera.posV.x + sinf(m_Camera.rot.x) * sinf(m_Camera.rot.y) * m_Camera.fDistance;
-	m_Camera.posR.y = m_Camera.posV.y + cosf(m_Camera.rot.x) * m_Camera.fDistance;
-	m_Camera.posR.z = m_Camera.posV.z + sinf(m_Camera.rot.x) * cosf(m_Camera.rot.y) * m_Camera.fDistance;
 }

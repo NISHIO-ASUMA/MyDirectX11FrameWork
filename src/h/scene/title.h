@@ -38,6 +38,13 @@ public:
 private:
 
 	void CreateAnimSample(void);	// アニメーションの確認用オブジェクトを作る
+	void CreateMeshSample(void);		// メッシュの確認用オブジェクトを作る
+	void UpdateCameraSample(void);			// カメラの確認 ( キーで切り替え )
+	void UpdateSlamSample(void);			// たたきつけの確認 ( キーで出す )
+	void UpdateTrailSample(void);			// 剣の軌跡の確認 ( キーで攻撃 )
+	void UpdateGroundFollowSample(void);	// 地面に沿わせる確認 ( キーで衝撃波 )
+	void UpdateWaveSample(void);		// 地面の波の確認 ( キーで起こす )
+	void UpdateFieldSample(void);		// 地面の起伏の確認 ( キーで変える )
 	void CreateBillboardSample(void);	// ビルボードの確認用オブジェクトを作る
 	void UpdateEffectSample(void);		// エフェクトの確認 ( キーで出す )
 	void CreateParticleSample(void);	// パーティクルの確認用エミッターを作る
@@ -56,4 +63,7 @@ private:
 	CGameObject* m_pFountain;	// パーティクル確認用の噴水
 	CGameObject* m_pSmoke;		// パーティクル確認用の煙
 	CGameObject* m_pGPUSnow;	// GPUパーティクル確認用の雪
+	CGameObject* m_pField;		// 起伏確認用の地面
+	CGameObject* m_pFollowBox;	// 地面に沿って動く箱
+	float m_fFollowAngle;		// 箱が回る角度
 };

@@ -39,7 +39,7 @@ m_pWorldBuffer(nullptr),
 m_nCapacity(0),
 m_vertices{},
 #ifdef _DEBUG
-m_isVisible(true)
+m_isVisible(false)
 #else
 m_isVisible(false)
 #endif

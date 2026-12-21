@@ -23,6 +23,11 @@
 #include "object/object_manager.h"
 #include "component/character_glow_component.h"
 #include "component/afterimage_component.h"
+#include "component/mesh_field_component.h"
+#include "component/mesh_ring_component.h"
+#include "Factory/mesh_factory.h"
+#include "component/trail_component.h"
+#include "component/motion_component.h"
 
 //*********************************************************
 // このファイル内だけで使う処理
@@ -476,4 +481,215 @@ CAfterImageComponent* EffectFactory::StartAfterImage(CGameObject* pTarget, int n
 
 	pAfterImage->Start(nFrame, col, nInterval, nLife);
 	return pAfterImage;
+}
+//=========================================================
+// 地面を波打たせる
+//=========================================================
+bool EffectFactory::CreateGroundWave(const D3DXVECTOR3& pos, float fHeight, int nLife)
+{
+	Mesh::WaveParam wave;
+	wave.fHeight = fHeight;
+	wave.nLife = nLife;
+
+	return CreateGroundWave(pos, wave);
+}
+//=========================================================
+// 地面を波打たせる
+//=========================================================
+bool EffectFactory::CreateGroundWave(const D3DXVECTOR3& pos, const Mesh::WaveParam& wave, CGameObject* pField)
+{
+	// 地面を決める ( 無ければ位置の下を探す )
+	CMeshFieldComponent* pMeshField = nullptr;
+	if (pField)
+	{
+		pField->TryGetComponent(pMeshField);
+	}
+	else
+	{
+		pMeshField = CMeshFieldComponent::FindField(pos);
+	}
+
+	if (pMeshField == nullptr) return false;
+
+	pMeshField->AddWave(pos, wave);
+	return true;
+}
+//=========================================================
+// 地面を広がる衝撃波を出す
+//=========================================================
+CGameObject* EffectFactory::CreateShockwave(const D3DXVECTOR3& pos, const D3DXCOLOR& col, float fRadius, int nLife, bool isFollowGround)
+{
+	ShockwaveDesc desc;
+	desc.wave.col = col;
+	desc.wave.fEndRadius = fRadius;
+	desc.wave.nLife = nLife;
+	desc.isFollowGround = isFollowGround;
+
+	return CreateShockwave(pos, desc);
+}
+//=========================================================
+// 地面を広がる衝撃波を出す
+//=========================================================
+CGameObject* EffectFactory::CreateShockwave(const D3DXVECTOR3& pos, const ShockwaveDesc& desc)
+{
+	// 両面見える加算のリング
+	MeshFactory::RingDesc ring;
+	ring.ring.nDivRound = desc.nDivRound;
+	ring.ring.fOuterRadius = desc.wave.fStartRadius;
+	ring.ring.fInnerRadius = (std::max)(desc.wave.fStartRadius - desc.wave.fStartWidth, 0.0f);
+	ring.mesh.texName = desc.pTexName ? desc.pTexName : "";
+	ring.mesh.face = Mesh::FACE_BOTH;
+	ring.mesh.blend = desc.blend;
+	ring.mesh.depth = CRenderer::DEPTH_NOWRITE;
+	ring.mesh.isGlow = desc.isGlow;
+	ring.mesh.fIntensity = desc.fIntensity;
+	ring.priority = CGameObject::PRIORITY_EFFECT;
+
+	CGameObject* pObject = MeshFactory::CreateRing(pos, ring);
+	if (pObject == nullptr) return nullptr;
+
+	// 地面に沿わせる
+	CMeshRingComponent* pRing = nullptr;
+	if (desc.isFollowGround && pObject->TryGetComponent(pRing))
+	{
+		pRing->SetFollowGround(true, desc.fGroundOffset);
+	}
+
+	// 広げる
+	if (pObject->AddComponent<CShockwaveComponent>(desc.wave) == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	return pObject;
+}
+//=========================================================
+// 剣の軌跡を出す
+//=========================================================
+CTrailComponent* EffectFactory::StartSwordTrail(CGameObject* pTarget, int nPartIdx, const D3DXVECTOR3& base, const D3DXVECTOR3& tip, int nFrame, const D3DXCOLOR& col)
+{
+	TrailDesc desc;
+	desc.trail.headCol = col;
+	desc.trail.tailCol = D3DXCOLOR(col.r, col.g, col.b, 0.0f);
+
+	return StartSwordTrail(pTarget, nPartIdx, base, tip, nFrame, desc);
+}
+//=========================================================
+// 剣の軌跡を出す
+//=========================================================
+CTrailComponent* EffectFactory::StartSwordTrail(CGameObject* pTarget, int nPartIdx, const D3DXVECTOR3& base, const D3DXVECTOR3& tip, int nFrame, const TrailDesc& desc)
+{
+	if (pTarget == nullptr) return nullptr;
+
+	// 追いかける相手 ( モーションがあれば武器のパーツ )
+	CGameObject* pFollow = pTarget;
+	CMotionComponent* pMotion = nullptr;
+	if (nPartIdx >= 0 && pTarget->TryGetComponent(pMotion))
+	{
+		pFollow = pMotion->GetPart(nPartIdx);
+	}
+
+	CTransformComponent* pFollowTransform = nullptr;
+	if (pFollow == nullptr || !pFollow->TryGetComponent(pFollowTransform)) return nullptr;
+
+	// 頂点はワールドの位置なので原点に置く
+	CGameObject* pObject = CObjectManager::GetInstance()->CreateObject(CGameObject::PRIORITY_EFFECT);
+	if (pObject == nullptr) return nullptr;
+
+	if (pObject->AddComponent<CTransformComponent>(VECTOR3_NULL) == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	// 両面見える加算の帯
+	Mesh::Desc mesh;
+	mesh.texName = desc.pTexName ? desc.pTexName : "";
+	mesh.face = Mesh::FACE_BOTH;
+	mesh.blend = desc.blend;
+	mesh.depth = CRenderer::DEPTH_NOWRITE;
+	mesh.isGlow = true;
+	mesh.isVertexColor = true;
+	mesh.fIntensity = desc.fIntensity;
+
+	CTrailComponent* pTrail = pObject->AddComponent<CTrailComponent>(desc.trail, mesh);
+	if (pTrail == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	// 追いかけて記録を始める
+	pTrail->SetTarget(pFollowTransform, base, tip);
+	pTrail->SetDeathOnEnd(desc.isDeathOnEnd);
+	pTrail->Start(nFrame);
+
+	return pTrail;
+}
+//=========================================================
+// 地面へのたたきつけ
+//=========================================================
+void EffectFactory::CreateGroundSlam(const D3DXVECTOR3& pos, float fPower)
+{
+	SlamDesc desc;
+
+	// 波 ( 大きくゆっくり )
+	desc.wave.fHeight = 25.0f * fPower;
+	desc.wave.fSpeed = 6.0f;
+	desc.wave.fWaveLength = 90.0f;
+	desc.wave.nNumWave = 3;
+	desc.wave.nLife = 100;
+
+	// 衝撃波 ( 波より少し速く広がる )
+	desc.shockwave.wave.col = D3DXCOLOR(1.0f, 0.75f, 0.45f, 1.0f);
+	desc.shockwave.wave.fStartRadius = 20.0f;
+	desc.shockwave.wave.fEndRadius = 300.0f * fPower;
+	desc.shockwave.wave.fStartWidth = 60.0f;
+	desc.shockwave.wave.fEndWidth = 8.0f;
+	desc.shockwave.wave.nLife = 40;
+
+	// ブラー ( 短く強め )
+	desc.blur.fAlpha = (std::min)(0.6f * fPower, 0.9f);
+	desc.blur.fScale = 1.02f;
+	desc.blur.nLife = 30;
+	desc.blur.nFadeIn = 2;
+	desc.blur.nFadeOut = 20;
+
+	// 土ぼこり
+	desc.nDust = static_cast<int>(150 * fPower);
+
+	CreateGroundSlam(pos, desc);
+}
+//=========================================================
+// 地面へのたたきつけ
+//=========================================================
+void EffectFactory::CreateGroundSlam(const D3DXVECTOR3& pos, const SlamDesc& desc)
+{
+	// 高さは地面に合わせる ( 地面が無ければそのまま )
+	D3DXVECTOR3 groundPos = pos;
+	if (CMeshFieldComponent* pField = CMeshFieldComponent::FindField(pos))
+	{
+		pField->GetBaseHeightAt(pos, groundPos.y);
+	}
+
+	// 地面を波打たせる
+	if (desc.isWave) CreateGroundWave(groundPos, desc.wave);
+
+	// 地面を広がる衝撃波
+	if (desc.isShockwave) CreateShockwave(groundPos, desc.shockwave);
+
+	// たたきつけた所を中心に画面を流す
+	if (desc.isBlur)
+	{
+		CBlurComponent::Desc blur = desc.blur;
+		blur.isUseWorldPos = true;
+		CreateScreenBlur(groundPos, blur);
+	}
+
+	// 土ぼこり ( 少し上から )
+	if (desc.nDust > 0)
+	{
+		CreateParticleBurst(groundPos + D3DXVECTOR3(0.0f, 5.0f, 0.0f), desc.nDust, desc.dustCol, desc.fDustSpeed);
+	}
 }

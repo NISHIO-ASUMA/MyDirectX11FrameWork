@@ -96,6 +96,24 @@ ColliderShape ColliderShape::Mesh(int nModelIdx, const D3DXVECTOR3& scale, const
 	return shape;
 }
 //=========================================================
+// 頂点で渡す三角形そのまま
+//=========================================================
+ColliderShape ColliderShape::Triangles(const std::vector<D3DXVECTOR3>& vertices, const std::vector<UINT>& indices, const D3DXVECTOR3& scale, const D3DXVECTOR3& offset)
+{
+	ColliderShape shape;
+	shape.type = TYPE_MESH;
+	shape.scale = scale;
+	shape.offset = offset;
+
+	// 頂点をコピーして持つ
+	auto pData = std::make_shared<TriangleData>();
+	pData->vertices = vertices;
+	pData->indices = indices;
+	shape.pTriangles = pData;
+
+	return shape;
+}
+//=========================================================
 // モデルを包む凸の形
 //=========================================================
 ColliderShape ColliderShape::Convex(int nModelIdx, const D3DXVECTOR3& scale, const D3DXVECTOR3& offset)
@@ -177,13 +195,28 @@ JPH::ShapeRefC ColliderShape::CreateJoltShape(void) const
 
 	case TYPE_MESH:
 	{
-		const CModelManager::MODEL_DATA* pData = GetModelData(nModelIdx);
-		if (pData == nullptr || pData->CollisionIndices.size() < 3) return nullptr;
+		// 頂点で渡された三角形か、モデルの三角形を使う
+		const std::vector<D3DXVECTOR3>* pVertices = nullptr;
+		const std::vector<UINT>* pIndices = nullptr;
+		if (pTriangles)
+		{
+			pVertices = &pTriangles->vertices;
+			pIndices = &pTriangles->indices;
+		}
+		else
+		{
+			const CModelManager::MODEL_DATA* pData = GetModelData(nModelIdx);
+			if (pData == nullptr) return nullptr;
+
+			pVertices = &pData->CollisionVertices;
+			pIndices = &pData->CollisionIndices;
+		}
+		if (pVertices->empty() || pIndices->size() < 3) return nullptr;
 
 		// 拡大率は頂点にかけておく
 		JPH::VertexList vertices;
-		vertices.reserve(pData->CollisionVertices.size());
-		for (const D3DXVECTOR3& pos : pData->CollisionVertices)
+		vertices.reserve(pVertices->size());
+		for (const D3DXVECTOR3& pos : *pVertices)
 		{
 			vertices.push_back(JPH::Float3(pos.x * scale.x, pos.y * scale.y, pos.z * scale.z));
 		}
@@ -192,12 +225,12 @@ JPH::ShapeRefC ColliderShape::CreateJoltShape(void) const
 		const bool isFlip = (scale.x * scale.y * scale.z) < 0.0f;
 
 		JPH::IndexedTriangleList triangles;
-		triangles.reserve(pData->CollisionIndices.size() / 3);
-		for (size_t nCnt = 0; nCnt + 2 < pData->CollisionIndices.size(); nCnt += 3)
+		triangles.reserve(pIndices->size() / 3);
+		for (size_t nCnt = 0; nCnt + 2 < pIndices->size(); nCnt += 3)
 		{
-			const UINT i0 = pData->CollisionIndices[nCnt];
-			const UINT i1 = pData->CollisionIndices[nCnt + 1];
-			const UINT i2 = pData->CollisionIndices[nCnt + 2];
+			const UINT i0 = (*pIndices)[nCnt];
+			const UINT i1 = (*pIndices)[nCnt + 1];
+			const UINT i2 = (*pIndices)[nCnt + 2];
 
 			triangles.push_back(isFlip ? JPH::IndexedTriangle(i0, i2, i1, 0) : JPH::IndexedTriangle(i0, i1, i2, 0));
 		}

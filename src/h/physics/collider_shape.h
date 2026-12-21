@@ -33,6 +33,15 @@ struct ColliderShape
 		TYPE_MAX
 	};
 
+	//*************************
+	// 頂点で渡す三角形 ( メッシュの形から作る時に使う )
+	//*************************
+	struct TriangleData
+	{
+		std::vector<D3DXVECTOR3> vertices;	// 頂点
+		std::vector<UINT> indices;			// インデックス ( 3つで1枚 )
+	};
+
 	TYPE type = TYPE_BOX;										// 形
 	D3DXVECTOR3 halfSize = D3DXVECTOR3(0.5f, 0.5f, 0.5f);		// 箱の各軸の半分の長さ
 	float fRadius = 0.5f;										// 球・カプセルの半径
@@ -41,6 +50,7 @@ struct ColliderShape
 	int nModelIdx = -1;											// メッシュ・凸包に使うモデルの番号
 	D3DXVECTOR3 scale = INITSCALE;								// メッシュ・凸包の拡大率
 	bool isFitModel = false;									// true なら剛体の生成時にモデルの大きさへ合わせる
+	std::shared_ptr<const TriangleData> pTriangles;				// 頂点で渡す三角形 ( あればモデルより先に使う )
 
 	/// <summary>
 	/// 箱
@@ -78,6 +88,15 @@ struct ColliderShape
 	/// <param name="scale">拡大率</param>
 	/// <param name="offset">中心のずれ</param>
 	static ColliderShape Mesh(int nModelIdx, const D3DXVECTOR3& scale = INITSCALE, const D3DXVECTOR3& offset = VECTOR3_NULL);
+
+	/// <summary>
+	/// 頂点で渡す三角形そのまま ( STATIC / KINEMATIC のみ )
+	/// </summary>
+	/// <param name="vertices">頂点</param>
+	/// <param name="indices">インデックス</param>
+	/// <param name="scale">拡大率</param>
+	/// <param name="offset">中心のずれ</param>
+	static ColliderShape Triangles(const std::vector<D3DXVECTOR3>& vertices, const std::vector<UINT>& indices, const D3DXVECTOR3& scale = INITSCALE, const D3DXVECTOR3& offset = VECTOR3_NULL);
 
 	/// <summary>
 	/// モデルを包む凸の形 ( DYNAMIC でも使える )

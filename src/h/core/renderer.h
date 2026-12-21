@@ -118,6 +118,7 @@ public:
 	CComputeShader* GetComputeParticleUpdate(void) const { return m_pComputeParticleUpdate.get(); }	// GPUパーティクルを動かす計算シェーダーの取得
 	ID3D11ShaderResourceView* GetWhiteTexture(void) const { return m_pWhiteTexture.Get(); }	// 白テクスチャの取得
 	CShader* GetShaderScreen(void) const { return m_pShaderScreen.get(); }				// 画面全体に写すシェーダーの取得
+	CShader* GetShaderMeshEffect(void) const { return m_pShaderMeshEffect.get(); }		// 光るメッシュ用シェーダーの取得
 	ID3D11ShaderResourceView* GetSceneTexture(void) const { return m_sceneTarget.pSRV.Get(); }	// 3D を描いた画面の取得
 	ID3D11RenderTargetView* GetBackBuffer(void) const { return m_pRenderTargetView.Get(); }	// バックバッファの取得
 	ID3D11DepthStencilView* GetDepthStencil(void) const { return m_pDepthStencilView.Get(); }	// 深度ステンシルの取得
@@ -170,6 +171,7 @@ private:
 	ComPtr<ID3D11Buffer> m_pMaterialBuffer;				// マテリアルの定数バッファ
 	ComPtr<ID3D11Buffer> m_pScreenVtxBuffer;			// 画面全体の四角形の頂点バッファ
 	std::unique_ptr<CShader> m_pShaderScreen;			// 画面全体に写すシェーダー
+	std::unique_ptr<CShader> m_pShaderMeshEffect;		// 光るメッシュ用シェーダー
 	ScreenTarget m_sceneTarget;							// 3D を描く画面 ( UI は描かない )
 	RASTERIZER m_CurrentRaster;							// 現在のラスタライザー
 	bool m_isWireFrame;									// ワイヤーフレーム中か

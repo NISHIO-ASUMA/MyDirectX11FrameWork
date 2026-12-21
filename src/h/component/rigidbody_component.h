@@ -90,6 +90,7 @@ public:
 	void SetFriction(float fFriction);						// 摩擦の設定
 	void SetRestitution(float fRestitution);				// 反発の設定
 	void SetGravityFactor(float fGravityFactor);			// 重力の倍率の設定
+	bool SetShape(const ColliderShape& shape);				// 形を変える ( 地面の起伏を変えた時など )
 
 	D3DXVECTOR3 GetPosition(void) const;					// 物理世界での位置
 	D3DXQUATERNION GetRotation(void) const;					// 物理世界での向き

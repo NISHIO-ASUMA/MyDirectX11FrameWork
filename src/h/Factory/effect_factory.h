@@ -21,6 +21,8 @@
 #include "utility/tween.h"
 #include "component/particle_desc.h"
 #include "component/blur_component.h"
+#include "component/mesh_config.h"
+#include "component/shockwave_component.h"
 
 //*********************************************************
 // 前方宣言
@@ -28,12 +30,56 @@
 class CTransformComponent;
 class CCharacterGlowComponent;
 class CAfterImageComponent;
+class CTrailComponent;
 
 //*********************************************************
 // ファクトリー空間定義
 //*********************************************************
 namespace EffectFactory
 {
+	//*************************
+	// 軌跡の設定
+	//*************************
+	struct TrailDesc
+	{
+		Mesh::TrailParam trail;									// 残す数・色・細くなり方
+		const char* pTexName = "Effect/effect_trail.png";		// テクスチャ ( UV の縦は先0・根元1 )
+		CRenderer::BLEND blend = CRenderer::BLEND_ADD;			// ブレンド
+		float fIntensity = 1.5f;								// 明るさの倍率
+		bool isDeathOnEnd = true;								// 消え終わったらオブジェクトも消すか
+	};
+
+	//*************************
+	// 衝撃波の設定
+	//*************************
+	struct ShockwaveDesc
+	{
+		CShockwaveComponent::Desc wave;							// 広がり方・色・寿命
+		int nDivRound = 64;										// 周りの分割数
+		const char* pTexName = "Effect/effect_shockwave.png";	// テクスチャ ( UV の縦は外側0・内側1 )
+		bool isFollowGround = true;								// 地面の起伏・波に沿わせるか
+		float fGroundOffset = 2.0f;								// 地面からの高さ
+		CRenderer::BLEND blend = CRenderer::BLEND_ADD;			// ブレンド
+		bool isGlow = true;										// ライト無しの光るシェーダーで描くか
+		float fIntensity = 1.5f;								// 明るさの倍率 ( 光るシェーダーの時 )
+	};
+
+	//*************************
+	// たたきつけの設定 ( 波 + 衝撃波 + ブラー + 土ぼこり )
+	//*************************
+	struct SlamDesc
+	{
+		bool isWave = true;										// 地面を波打たせるか
+		Mesh::WaveParam wave;									// 波の設定
+		bool isShockwave = true;								// 衝撃波を出すか
+		ShockwaveDesc shockwave;								// 衝撃波の設定
+		bool isBlur = true;										// 画面のブラーをかけるか
+		CBlurComponent::Desc blur;								// ブラーの設定 ( 中心はたたきつけた位置 )
+		int nDust = 150;										// 土ぼこりの数 ( 0 で無し )
+		D3DXCOLOR dustCol = D3DXCOLOR(0.8f, 0.7f, 0.55f, 1.0f);	// 土ぼこりの色
+		float fDustSpeed = 4.0f;								// 土ぼこりの速さ
+	};
+
 	//*************************
 	// 攻撃の予兆の閃光の設定
 	//*************************
@@ -263,4 +309,82 @@ namespace EffectFactory
 	/// <param name="nLife">写した姿が消えるまでの時間 ( フレーム数 )</param>
 	/// <returns>残像のコンポーネント ( 途中で止める時などに使う )</returns>
 	CAfterImageComponent* StartAfterImage(CGameObject* pTarget, int nFrame, const D3DXCOLOR& col = D3DXCOLOR(1.0f, 0.35f, 0.7f, 0.8f), int nInterval = 3, int nLife = 18);
+
+	/// <summary>
+	/// 地面を波打たせる ( たたきつけなど。位置の下の地面を探して起こす )
+	/// </summary>
+	/// <param name="pos">中心 ( ワールド )</param>
+	/// <param name="fHeight">波の高さ</param>
+	/// <param name="nLife">消えるまでの時間 ( フレーム数 )</param>
+	/// <returns>地面が見つからなければ false</returns>
+	bool CreateGroundWave(const D3DXVECTOR3& pos, float fHeight = 30.0f, int nLife = 90);
+
+	/// <summary>
+	/// 地面を波打たせる
+	/// </summary>
+	/// <param name="pos">中心 ( ワールド )</param>
+	/// <param name="wave">波の設定</param>
+	/// <param name="pField">波打たせる地面 ( nullptr なら位置の下の地面を探す )</param>
+	/// <returns>地面が見つからなければ false</returns>
+	bool CreateGroundWave(const D3DXVECTOR3& pos, const Mesh::WaveParam& wave, CGameObject* pField = nullptr);
+
+	/// <summary>
+	/// 地面を広がる衝撃波を出す
+	/// </summary>
+	/// <param name="pos">中心 ( ワールド )</param>
+	/// <param name="col">色</param>
+	/// <param name="fRadius">広がる半径</param>
+	/// <param name="nLife">寿命 ( フレーム数 )</param>
+	/// <param name="isFollowGround">地面の起伏・波に沿わせるか</param>
+	/// <returns>生成したオブジェクト</returns>
+	CGameObject* CreateShockwave(const D3DXVECTOR3& pos, const D3DXCOLOR& col = D3DXCOLOR(1.0f, 0.8f, 0.5f, 1.0f),
+		float fRadius = 200.0f, int nLife = 40, bool isFollowGround = true);
+
+	/// <summary>
+	/// 地面を広がる衝撃波を出す
+	/// </summary>
+	/// <param name="pos">中心 ( ワールド )</param>
+	/// <param name="desc">衝撃波の設定</param>
+	/// <returns>生成したオブジェクト</returns>
+	CGameObject* CreateShockwave(const D3DXVECTOR3& pos, const ShockwaveDesc& desc);
+
+	/// <summary>
+	/// 剣の軌跡を出す
+	/// </summary>
+	/// <param name="pTarget">キャラクター ( モーションがあればパーツから探す )</param>
+	/// <param name="nPartIdx">武器のパーツ番号 ( -1 で pTarget そのもの )</param>
+	/// <param name="base">刃の根元 ( パーツから見た位置 )</param>
+	/// <param name="tip">刃の先 ( パーツから見た位置 )</param>
+	/// <param name="nFrame">出す時間 ( フレーム数。0 で Stop までずっと )</param>
+	/// <param name="col">色</param>
+	/// <returns>軌跡のコンポーネント ( 途中で止める時などに使う )</returns>
+	CTrailComponent* StartSwordTrail(CGameObject* pTarget, int nPartIdx, const D3DXVECTOR3& base, const D3DXVECTOR3& tip,
+		int nFrame = 0, const D3DXCOLOR& col = D3DXCOLOR(0.6f, 0.85f, 1.0f, 1.0f));
+
+	/// <summary>
+	/// 剣の軌跡を出す
+	/// </summary>
+	/// <param name="pTarget">キャラクター ( モーションがあればパーツから探す )</param>
+	/// <param name="nPartIdx">武器のパーツ番号 ( -1 で pTarget そのもの )</param>
+	/// <param name="base">刃の根元 ( パーツから見た位置 )</param>
+	/// <param name="tip">刃の先 ( パーツから見た位置 )</param>
+	/// <param name="nFrame">出す時間 ( フレーム数。0 で Stop までずっと )</param>
+	/// <param name="desc">軌跡の設定</param>
+	/// <returns>軌跡のコンポーネント</returns>
+	CTrailComponent* StartSwordTrail(CGameObject* pTarget, int nPartIdx, const D3DXVECTOR3& base, const D3DXVECTOR3& tip,
+		int nFrame, const TrailDesc& desc);
+
+	/// <summary>
+	/// 地面へのたたきつけ ( 波 + 衝撃波 + ブラー + 土ぼこりをまとめて出す )
+	/// </summary>
+	/// <param name="pos">たたきつけた位置 ( 高さは地面に合わせる )</param>
+	/// <param name="fPower">強さの倍率 ( 波の高さ・衝撃波の広さ・ブラーの強さ・土ぼこりの数に掛ける )</param>
+	void CreateGroundSlam(const D3DXVECTOR3& pos, float fPower = 1.0f);
+
+	/// <summary>
+	/// 地面へのたたきつけ
+	/// </summary>
+	/// <param name="pos">たたきつけた位置 ( 高さは地面に合わせる )</param>
+	/// <param name="desc">たたきつけの設定</param>
+	void CreateGroundSlam(const D3DXVECTOR3& pos, const SlamDesc& desc);
 };
