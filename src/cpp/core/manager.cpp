@@ -53,7 +53,8 @@ m_pJoyPad(nullptr),
 m_pInputMouse(nullptr),
 m_pScene(nullptr),
 m_pFade(nullptr),
-m_pPhysicsWorld(nullptr)
+m_pPhysicsWorld(nullptr),
+m_isPause(false)
 {
 
 }
@@ -322,8 +323,8 @@ void CManager::Update(void)
 	// 物理のデバッグ描画の更新
 	CPhysicsDebugRenderer::GetInstance()->Update();
 
-	// カメラクラスの更新
-	if (m_pCamera)
+	// カメラクラスの更新 ( ポーズ中は止める )
+	if (m_pCamera && !m_isPause)
 		m_pCamera->Update();
 
 	// ライトクラスの更新
@@ -342,6 +343,13 @@ void CManager::Update(void)
 	{
 		CProfiler::CScope scope("シーン更新");
 		m_pScene->Update();
+	}
+
+	// ポーズ中は、ポーズ画面のオブジェクトだけ動かして終わる
+	if (m_isPause)
+	{
+		CObjectManager::GetInstance()->Update(CGameObject::PRIORITY_PAUSE, CGameObject::PRIORITY_MAX);
+		return;
 	}
 
 	// 物理世界の更新
@@ -382,6 +390,9 @@ void CManager::Draw(void)
 //=========================================================
 void CManager::SetScene(std::unique_ptr<CScene> pNewScene)
 {
+	// ポーズしたままシーンが変わっても、次のシーンは動くようにする
+	m_isPause = false;
+
 	// 今のシーンを破棄
 	if (m_pScene)
 	{

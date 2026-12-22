@@ -17,7 +17,8 @@ CGameObject::CGameObject(PRIORITY priority) : m_priority(priority),
 m_isDeath(false),
 m_isActive(true),
 m_nHitStop(0),
-m_isHitStop(false)
+m_isHitStop(false),
+m_nViewNo(0)
 {
 
 }

@@ -38,7 +38,10 @@ m_size(size),
 m_col(col),
 m_texName(pTexName ? pTexName : ""),
 m_nTexIdx(-1),
-m_isDirty(false)
+m_isDirty(false),
+m_pTextureView(nullptr),
+m_pShader(nullptr),
+m_onDraw(nullptr)
 {
 
 }
@@ -138,11 +141,13 @@ void CPolygon2DComponent::Draw(void)
 	ID3D11Buffer* pWorldBuffer = m_pWorldBuffer.Get();
 	pContext->VSSetConstantBuffers(POLYGON2DINFO::WorldSlot, 1, &pWorldBuffer);
 
-	// 2D描画用シェーダーをセット
-	pRenderer->GetShader2D()->Set(pContext);
+	// シェーダーをセット ( 決めていなければ普通の 2D シェーダー )
+	CShader* pShader = m_pShader ? m_pShader : pRenderer->GetShader2D();
+	pShader->Set(pContext);
 
 	// テクスチャをセット
-	ID3D11ShaderResourceView* pTexture = CManager::GetInstance()->GetTexture()->GetAddress(m_nTexIdx);
+	ID3D11ShaderResourceView* pTexture = m_pTextureView.Get();
+	if (pTexture == nullptr) pTexture = CManager::GetInstance()->GetTexture()->GetAddress(m_nTexIdx);
 	if (pTexture == nullptr) pTexture = pRenderer->GetWhiteTexture();
 	pContext->PSSetShaderResources(0, 1, &pTexture);
 
@@ -157,6 +162,9 @@ void CPolygon2DComponent::Draw(void)
 	UINT offset = 0;
 	ID3D11Buffer* pVtxBuffer = m_pVtxBuffer.Get();
 	pContext->IASetVertexBuffers(0, 1, &pVtxBuffer, &stride, &offset);
+
+	// 自分のシェーダーに値を渡す
+	if (m_onDraw) m_onDraw(pContext);
 
 	// 四角形をトライアングルストリップで描画
 	pContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);

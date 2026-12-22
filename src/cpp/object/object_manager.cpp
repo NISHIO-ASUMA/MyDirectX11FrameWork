@@ -81,28 +81,38 @@ void CObjectManager::Uninit(void)
 //=========================================================
 void CObjectManager::Update(void)
 {
+	Update(0, CGameObject::PRIORITY_MAX);
+}
+//=========================================================
+// 決めた範囲の描画番号だけ更新する
+//=========================================================
+void CObjectManager::Update(int nStart, int nEnd)
+{
+	nStart = (std::max)(nStart, 0);
+	nEnd = (std::min)(nEnd, static_cast<int>(CGameObject::PRIORITY_MAX));
+
 	// 更新前処理
-	for (auto& list : m_ObjectList)
+	for (int nPriority = nStart; nPriority < nEnd; nPriority++)
 	{
-		for (auto& pObject : list)
+		for (auto& pObject : m_ObjectList[nPriority])
 		{
 			if (pObject) pObject->PreUpdateComponent();
 		}
 	}
 
 	// 更新処理
-	for (auto& list : m_ObjectList)
+	for (int nPriority = nStart; nPriority < nEnd; nPriority++)
 	{
-		for (auto& pObject : list)
+		for (auto& pObject : m_ObjectList[nPriority])
 		{
 			if (pObject) pObject->UpdateComponent();
 		}
 	}
 
 	// 更新後処理
-	for (auto& list : m_ObjectList)
+	for (int nPriority = nStart; nPriority < nEnd; nPriority++)
 	{
-		for (auto& pObject : list)
+		for (auto& pObject : m_ObjectList[nPriority])
 		{
 			if (pObject) pObject->PostUpdateComponent();
 		}
@@ -121,7 +131,7 @@ void CObjectManager::Draw(void)
 //=========================================================
 // 決めた範囲の描画番号だけ描画する
 //=========================================================
-void CObjectManager::Draw(int nStart, int nEnd)
+void CObjectManager::Draw(int nStart, int nEnd, int nViewNo)
 {
 	nStart = (std::max)(nStart, 0);
 	nEnd = (std::min)(nEnd, static_cast<int>(CGameObject::PRIORITY_MAX));
@@ -131,7 +141,7 @@ void CObjectManager::Draw(int nStart, int nEnd)
 	{
 		for (auto& pObject : m_ObjectList[nPriority])
 		{
-			if (pObject) pObject->DrawComponent();
+			if (pObject && pObject->GetViewNo() == nViewNo) pObject->DrawComponent();
 		}
 
 		// このリストでためたインスタンシングのモデルを描く ( 描画番号の順番を守る )

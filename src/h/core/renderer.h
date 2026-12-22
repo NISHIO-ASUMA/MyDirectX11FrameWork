@@ -78,6 +78,19 @@ public:
 		ComPtr<ID3D11ShaderResourceView> pSRV;	// 読む時のビュー
 	};
 
+	//*************************
+	// 好きな大きさの描画先テクスチャ ( 奥行き付き。3D のモデルを 2D に映す時に使う )
+	//*************************
+	struct ViewTarget
+	{
+		ComPtr<ID3D11Texture2D> pTexture;		// テクスチャ
+		ComPtr<ID3D11RenderTargetView> pRTV;	// 描き込む時のビュー
+		ComPtr<ID3D11ShaderResourceView> pSRV;	// 読む時のビュー
+		ComPtr<ID3D11DepthStencilView> pDSV;	// 奥行き
+		UINT nWidth = 0;						// 幅
+		UINT nHeight = 0;						// 高さ
+	};
+
 	CRenderer();
 	~CRenderer();
 
@@ -102,6 +115,8 @@ public:
 	void OffWireFrame(void);												// ワイヤーフレーム終了
 	void SetMaterial(const D3DXCOLOR& diffuse, const D3DXCOLOR& emissive = D3DXCOLOR(0.0f, 0.0f, 0.0f, 0.0f));	// マテリアルの設定
 	HRESULT CreateScreenTarget(ScreenTarget& outTarget);					// 画面と同じ大きさの描画先テクスチャを作る
+	HRESULT CreateViewTarget(UINT nWidth, UINT nHeight, ViewTarget& outTarget);	// 好きな大きさの描画先テクスチャを作る
+	void BeginView(const ViewTarget& target, const D3DXCOLOR& clearCol);	// 描画先をこのテクスチャにして、消してから描き始める
 	void DrawFullScreen(ID3D11ShaderResourceView* pSRV, CShader* pShader = nullptr);	// テクスチャを画面全体に描く ( シェーダー無しで写すだけ )
 	void ResetMaterial(void) { SetMaterial(COLOR_WHITE); }					// マテリアルを白に戻す
 
@@ -120,6 +135,8 @@ public:
 	CShader* GetShaderScreen(void) const { return m_pShaderScreen.get(); }				// 画面全体に写すシェーダーの取得
 	CShader* GetShaderMeshEffect(void) const { return m_pShaderMeshEffect.get(); }		// 光るメッシュ用シェーダーの取得
 	CShader* GetShaderFieldWave(void) const { return m_pShaderFieldWave.get(); }		// 波打つ地面用シェーダーの取得
+	CShader* GetShaderModelView(void) const { return m_pShaderModelView.get(); }		// モデルを映した画像を 2D に描くシェーダーの取得
+	CShader* GetShaderCharacterPanel(void) const { return m_pShaderCharacterPanel.get(); }	// キャラクターパネルのシェーダーの取得
 	ID3D11ShaderResourceView* GetSceneTexture(void) const { return m_sceneTarget.pSRV.Get(); }	// 3D を描いた画面の取得
 	ID3D11RenderTargetView* GetBackBuffer(void) const { return m_pRenderTargetView.Get(); }	// バックバッファの取得
 	ID3D11DepthStencilView* GetDepthStencil(void) const { return m_pDepthStencilView.Get(); }	// 深度ステンシルの取得
@@ -137,6 +154,7 @@ private:
 	HRESULT CreateWhiteTexture(void);
 	HRESULT CreateMaterialBuffer(void);
 	HRESULT CreateScreenQuad(void);
+	void SetDefaultState(void);			// 標準のステート・テクスチャ・マテリアルにする
 	void DrawSceneToBackBuffer(void);	// 3D を描いた画面をバックバッファへ写す
 
 	//*************************
@@ -174,6 +192,8 @@ private:
 	std::unique_ptr<CShader> m_pShaderScreen;			// 画面全体に写すシェーダー
 	std::unique_ptr<CShader> m_pShaderMeshEffect;		// 光るメッシュ用シェーダー
 	std::unique_ptr<CShader> m_pShaderFieldWave;		// 波打つ地面用シェーダー
+	std::unique_ptr<CShader> m_pShaderModelView;		// モデルを映した画像を 2D に描くシェーダー
+	std::unique_ptr<CShader> m_pShaderCharacterPanel;	// キャラクターパネルのシェーダー
 	ScreenTarget m_sceneTarget;							// 3D を描く画面 ( UI は描かない )
 	RASTERIZER m_CurrentRaster;							// 現在のラスタライザー
 	bool m_isWireFrame;									// ワイヤーフレーム中か

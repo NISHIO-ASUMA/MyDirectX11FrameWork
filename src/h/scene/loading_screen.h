@@ -66,7 +66,8 @@ public:
 	/// 最初から表示を始める
 	/// </summary>
 	/// <param name="isWait">true : nShowFrame の間は必ず出す / false : 読み終わったらすぐ消す</param>
-	void Start(bool isWait);
+	/// <param name="isTips">tips の画像を出すか ( false なら NOW LOADING とバーだけ )</param>
+	void Start(bool isWait, bool isTips);
 
 	bool IsShow(void) const { return m_nTime >= m_desc.nInFrame; }	// 全部出てきたか
 	bool IsEnd(void) const;			// 全部消えて、次へ進んでいいか
@@ -86,6 +87,8 @@ private:
 		float fTipsAlpha;		// tips の画像の濃さ
 		float fProgress;		// 進み具合
 		float fTime;			// 表示を始めてからの秒数
+		float fTipsShow;		// tips を出すか ( 0 で枠ごと出さない )
+		float fPadding[3];		// 16バイトに合わせる
 	};
 	static_assert(sizeof(LoadingBuffer) % 16 == 0, "定数バッファのサイズは16の倍数にする");
 
@@ -102,5 +105,6 @@ private:
 	int m_nTipsTime;							// 今の tips を出してからのフレーム数
 	int m_nTipsIdx;								// 今出している tips の番号
 	float m_fProgress;							// 画面に出しているバーの進み具合 ( 0～1 )
+	bool m_isTips;								// tips の画像を出すか
 	bool m_isWait;								// nShowFrame の間は必ず出すか
 };

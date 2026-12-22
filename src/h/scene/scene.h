@@ -31,6 +31,8 @@ public:
 		MODE_TITLE,		// タイトル
 		MODE_GAME,		// ゲーム
 		MODE_RESULT,	// リザルト
+		MODE_BATTLEPREPARATION,	// 戦闘準備
+		MODE_TEST,		// テスト
 		MODE_MAX
 	};
 

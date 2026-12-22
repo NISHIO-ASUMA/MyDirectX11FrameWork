@@ -158,6 +158,7 @@
     <ClCompile Include="src\cpp\component\blur_component.cpp" />
     <ClCompile Include="src\cpp\component\character_component.cpp" />
     <ClCompile Include="src\cpp\component\character_glow_component.cpp" />
+    <ClCompile Include="src\cpp\component\character_panel_component.cpp" />
     <ClCompile Include="src\cpp\component\collision_mouse_2d_component.cpp" />
     <ClCompile Include="src\cpp\component\collision_test_component.cpp" />
     <ClCompile Include="src\cpp\component\component.cpp" />
@@ -170,6 +171,7 @@
     <ClCompile Include="src\cpp\component\mesh_field_component.cpp" />
     <ClCompile Include="src\cpp\component\mesh_ring_component.cpp" />
     <ClCompile Include="src\cpp\component\model_anim_component.cpp" />
+    <ClCompile Include="src\cpp\component\model_view_component.cpp" />
     <ClCompile Include="src\cpp\component\model_x_component.cpp" />
     <ClCompile Include="src\cpp\component\motion_component.cpp" />
     <ClCompile Include="src\cpp\component\particle_emitter_component.cpp" />
@@ -206,8 +208,10 @@
     <ClCompile Include="src\cpp\core\renderer.cpp" />
     <ClCompile Include="src\cpp\core\shader.cpp" />
     <ClCompile Include="src\cpp\core\texture.cpp" />
+    <ClCompile Include="src\cpp\Factory\character_panel_factory.cpp" />
     <ClCompile Include="src\cpp\Factory\charactor_factory.cpp" />
     <ClCompile Include="src\cpp\Factory\effect_factory.cpp" />
+    <ClCompile Include="src\cpp\Factory\menu_button_factory.cpp" />
     <ClCompile Include="src\cpp\Factory\mesh_factory.cpp" />
     <ClCompile Include="src\cpp\Factory\object_2d_factory.cpp" />
     <ClCompile Include="src\cpp\Factory\object_3d_factory.cpp" />
@@ -224,11 +228,15 @@
     <ClCompile Include="src\cpp\physics\physics_layer_filter.cpp" />
     <ClCompile Include="src\cpp\physics\physics_report.cpp" />
     <ClCompile Include="src\cpp\physics\physics_world.cpp" />
+    <ClCompile Include="src\cpp\scene\battlepreparation.cpp" />
     <ClCompile Include="src\cpp\scene\fade.cpp" />
     <ClCompile Include="src\cpp\scene\game.cpp" />
     <ClCompile Include="src\cpp\scene\loading_screen.cpp" />
     <ClCompile Include="src\cpp\scene\load_list.cpp" />
+    <ClCompile Include="src\cpp\scene\menu_list.cpp" />
+    <ClCompile Include="src\cpp\scene\pause_menu.cpp" />
     <ClCompile Include="src\cpp\scene\scene.cpp" />
+    <ClCompile Include="src\cpp\scene\test.cpp" />
     <ClCompile Include="src\cpp\scene\title.cpp" />
     <ClCompile Include="src\cpp\utility\profiler.cpp" />
     <ClCompile Include="src\cpp\utility\tween.cpp" />
@@ -245,6 +253,7 @@
     <ClInclude Include="src\h\component\blur_component.h" />
     <ClInclude Include="src\h\component\character_component.h" />
     <ClInclude Include="src\h\component\character_glow_component.h" />
+    <ClInclude Include="src\h\component\character_panel_component.h" />
     <ClInclude Include="src\h\component\collision_mouse_2d_component.h" />
     <ClInclude Include="src\h\component\collision_test_component.h" />
     <ClInclude Include="src\h\component\component.h" />
@@ -258,6 +267,7 @@
     <ClInclude Include="src\h\component\mesh_field_component.h" />
     <ClInclude Include="src\h\component\mesh_ring_component.h" />
     <ClInclude Include="src\h\component\model_anim_component.h" />
+    <ClInclude Include="src\h\component\model_view_component.h" />
     <ClInclude Include="src\h\component\model_x_component.h" />
     <ClInclude Include="src\h\component\motion_component.h" />
     <ClInclude Include="src\h\component\particle_desc.h" />
@@ -290,8 +300,10 @@
     <ClInclude Include="src\h\core\renderer.h" />
     <ClInclude Include="src\h\core\shader.h" />
     <ClInclude Include="src\h\core\texture.h" />
+    <ClInclude Include="src\h\Factory\character_panel_factory.h" />
     <ClInclude Include="src\h\Factory\charactor_factory.h" />
     <ClInclude Include="src\h\Factory\effect_factory.h" />
+    <ClInclude Include="src\h\Factory\menu_button_factory.h" />
     <ClInclude Include="src\h\Factory\mesh_factory.h" />
     <ClInclude Include="src\h\Factory\object_2d_factory.h" />
     <ClInclude Include="src\h\Factory\object_3d_factory.h" />
@@ -309,11 +321,15 @@
     <ClInclude Include="src\h\physics\physics_layer_filter.h" />
     <ClInclude Include="src\h\physics\physics_report.h" />
     <ClInclude Include="src\h\physics\physics_world.h" />
+    <ClInclude Include="src\h\scene\battlepreparation.h" />
     <ClInclude Include="src\h\scene\fade.h" />
     <ClInclude Include="src\h\scene\game.h" />
     <ClInclude Include="src\h\scene\loading_screen.h" />
     <ClInclude Include="src\h\scene\load_list.h" />
+    <ClInclude Include="src\h\scene\menu_list.h" />
+    <ClInclude Include="src\h\scene\pause_menu.h" />
     <ClInclude Include="src\h\scene\scene.h" />
+    <ClInclude Include="src\h\scene\test.h" />
     <ClInclude Include="src\h\scene\title.h" />
     <ClInclude Include="src\h\utility\jolt_converter.h" />
     <ClInclude Include="src\h\utility\profiler.h" />
@@ -339,6 +355,14 @@
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
     </FxCompile>
     <FxCompile Include="data\SHADER\blur.hlsl">
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="data\SHADER\character_panel2d.hlsl">
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
@@ -393,6 +417,14 @@
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
     <FxCompile Include="data\SHADER\mesh_effect3d.hlsl">
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="data\SHADER\model_view2d.hlsl">
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>

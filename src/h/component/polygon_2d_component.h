@@ -13,7 +13,13 @@
 //*********************************************************
 // インクルードファイル
 //*********************************************************
+#include <functional>
 #include "component/component.h"
+
+//*********************************************************
+// 前方宣言
+//*********************************************************
+class CShader;
 
 //*********************************************************
 // 2Dポリゴンコンポーネントクラスを定義
@@ -41,6 +47,21 @@ public:
 	void SetTexture(const char* pFileName);										// テクスチャの設定
 	void SetTexIdx(int nIdx) { m_nTexIdx = nIdx; }								// テクスチャの設定
 
+	/// <summary>
+	/// ファイルの画像の代わりに、描画した画像などを直接貼る
+	/// </summary>
+	/// <param name="pSRV">貼る画像 ( nullptr でファイルの画像に戻す )</param>
+	void SetTextureView(ID3D11ShaderResourceView* pSRV) { m_pTextureView = pSRV; }
+
+	void SetShader(CShader* pShader) { m_pShader = pShader; }	// 描くシェーダーの設定 ( nullptr で普通の 2D シェーダー )
+	CShader* GetShader(void) const { return m_pShader; }		// 描くシェーダーの取得 ( 決めていなければ nullptr )
+
+	/// <summary>
+	/// 描く直前に呼ぶ処理を決める ( 自分のシェーダーに値を渡したい時に使う )
+	/// </summary>
+	/// <param name="func">呼ぶ処理 ( nullptr で無し )</param>
+	void SetOnDraw(std::function<void(ID3D11DeviceContext*)> func) { m_onDraw = std::move(func); }
+
 	const D3DXVECTOR2& GetSize(void) const { return m_size; }	// 大きさの取得
 	const D3DXCOLOR& GetColor(void) const { return m_col; }		// 色の取得
 	int GetTexIdx(void) const { return m_nTexIdx; }				// テクスチャ番号の取得
@@ -56,4 +77,7 @@ private:
 	std::string m_texName;					// テクスチャのファイル名
 	int m_nTexIdx;							// テクスチャ番号
 	bool m_isDirty;							// 頂点を作り直すか
+	ComPtr<ID3D11ShaderResourceView> m_pTextureView;	// 直接貼る画像 ( 無ければファイルの画像 )
+	CShader* m_pShader;						// 描くシェーダー ( 無ければ普通の 2D シェーダー )
+	std::function<void(ID3D11DeviceContext*)> m_onDraw;	// 描く直前に呼ぶ処理
 };

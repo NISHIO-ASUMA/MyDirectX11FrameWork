@@ -211,8 +211,10 @@ void CFade::StartLoad(void)
 	m_loadList.Clear();
 	if (m_pScene) m_pScene->SetupLoad(m_loadList);
 
-	// 起動した時は待たせないように、読み終わったらすぐ始める
-	m_pLoading->Start(!m_isFirst);
+	// 起動した時は tips を出さずに、読み終わったらすぐ始める
+	const bool isTips = !m_isFirst;
+	const bool isWait = !m_isFirst;
+	m_pLoading->Start(isWait, isTips);
 	m_isFirst = false;
 }
 //=========================================================

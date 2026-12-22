@@ -42,6 +42,8 @@ cbuffer LoadingBuffer : register(b10)
     float TipsAlpha; // tips の画像の濃さ ( 画像を切り替える時に使う )
     float Progress; // 進み具合 ( 0～1 )
     float Time; // 表示を始めてからの秒数
+    float TipsShow; // tips を出すか ( 0 で枠ごと出さない )
+    float3 LoadingPadding; // 16バイトに合わせる
 };
 
 //*********************************************************
@@ -131,7 +133,7 @@ float4 PSMain(PS_INPUT input) : SV_TARGET
     // tips の画像
     //----------------------
     float2 tipsTex = (pixel - TIPS_POS) / TIPS_SIZE;
-    float inTips = InBox(tipsTex);
+    float inTips = InBox(tipsTex) * TipsShow;
     float3 tips = g_Texture.Sample(g_Sampler, tipsTex).rgb;
 
     // 画像の中では背景の線を消して、文字を読みやすくする
@@ -139,7 +141,7 @@ float4 PSMain(PS_INPUT input) : SV_TARGET
 
     // 枠の線 ( 光る所が枠の上をゆっくり流れる )
     float2 boxDist = abs(pixel - TIPS_POS - TIPS_SIZE * 0.5f) - TIPS_SIZE * 0.5f;
-    float frame = smoothstep(1.5f, 0.5f, abs(max(boxDist.x, boxDist.y)));
+    float frame = smoothstep(1.5f, 0.5f, abs(max(boxDist.x, boxDist.y))) * TipsShow;
     float frameFlow = 0.5f + 0.5f * sin((pixel.x + pixel.y) * 0.006f - Time * 2.5f);
     parts += LineColor.rgb * frame * (0.2f + 0.7f * frameFlow * frameFlow);
 

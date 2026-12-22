@@ -58,6 +58,9 @@ public:
 	void SetScene(std::unique_ptr<CScene> pNewScene);	// 切り替えは基本CFade::SetFadeを使う
 	CScene::MODE GetScene(void) const;
 
+	void SetPause(bool isPause) { m_isPause = isPause; }	// ポーズの設定 ( 止めている間は PRIORITY_PAUSE のオブジェクトだけ動く )
+	bool IsPause(void) const { return m_isPause; }			// ポーズ中か
+
 public:
 	static CManager* GetInstance(void);
 
@@ -83,4 +86,5 @@ private:
 	std::unique_ptr<CScene> m_pScene;					// 現在のシーン
 	std::unique_ptr<CFade> m_pFade;						// フェードクラス
 	std::unique_ptr<CPhysicsWorld> m_pPhysicsWorld;		// 物理世界
+	bool m_isPause;										// ポーズ中か
 };

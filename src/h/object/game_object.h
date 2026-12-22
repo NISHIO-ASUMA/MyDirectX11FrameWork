@@ -82,6 +82,8 @@ public:
 	void SetHitStop(int nFrame) { m_nHitStop = (std::max)(m_nHitStop, nFrame); }	// 少しの間止める ( 次のフレームから。描画はする )
 	bool IsHitStop(void) const { return m_isHitStop; }			// ヒットストップ中か
 	PRIORITY GetPriority(void) const { return m_priority; }		// 描画番号の取得
+	void SetViewNo(int nViewNo) { m_nViewNo = nViewNo; }		// どの画面に描くか ( 0 は普通の画面 / 1 以上は CModelViewComponent の番号 )
+	int GetViewNo(void) const { return m_nViewNo; }				// どの画面に描くかの取得
 
 	/// <summary>
 	/// コンポーネントの追加
@@ -209,4 +211,5 @@ private:
 	bool m_isActive;		// 更新するか
 	int m_nHitStop;			// 止める残りのフレーム数
 	bool m_isHitStop;		// このフレームは止まっているか
+	int m_nViewNo;			// どの画面に描くか
 };

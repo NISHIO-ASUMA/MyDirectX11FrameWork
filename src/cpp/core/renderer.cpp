@@ -17,6 +17,7 @@
 #include "core/blur_renderer.h"
 #include "core/ghost_renderer.h"
 #include "core/shader.h"
+#include "component/model_view_component.h"
 #include "core/compute_shader.h"
 #include "core/manager.h"
 #include "core/camera.h"
@@ -156,6 +157,14 @@ HRESULT CRenderer::Init(HWND hWnd, BOOL /*bWindow*/)
 	m_pShaderFieldWave = std::make_unique<CShader>();
 	if (FAILED(m_pShaderFieldWave->Init(m_pDevice.Get(), "data/SHADER/field_wave3d.hlsl"))) return E_FAIL;
 
+	// モデルを映した画像を 2D に描くシェーダーの読み込み
+	m_pShaderModelView = std::make_unique<CShader>();
+	if (FAILED(m_pShaderModelView->Init(m_pDevice.Get(), "data/SHADER/model_view2d.hlsl"))) return E_FAIL;
+
+	// キャラクターパネルのシェーダーの読み込み
+	m_pShaderCharacterPanel = std::make_unique<CShader>();
+	if (FAILED(m_pShaderCharacterPanel->Init(m_pDevice.Get(), "data/SHADER/character_panel2d.hlsl"))) return E_FAIL;
+
 	return S_OK;
 }
 //=========================================================
@@ -219,6 +228,16 @@ void CRenderer::Uninit(void)
 		m_pShaderFieldWave->Uninit();
 		m_pShaderFieldWave.reset();
 	}
+	if (m_pShaderModelView)
+	{
+		m_pShaderModelView->Uninit();
+		m_pShaderModelView.reset();
+	}
+	if (m_pShaderCharacterPanel)
+	{
+		m_pShaderCharacterPanel->Uninit();
+		m_pShaderCharacterPanel.reset();
+	}
 
 	// 3D を描く画面・画面全体の四角形の破棄
 	m_sceneTarget = ScreenTarget();
@@ -274,6 +293,12 @@ void CRenderer::Update(void)
 //=========================================================
 void CRenderer::Draw(void)
 {
+	// インスタンシングの描いた数を数え直す
+	CInstancingRenderer::GetInstance()->BeginFrame();
+
+	// 2D に映すモデルを、先に専用のテクスチャへ描いておく
+	CModelViewComponent::DrawAllView();
+
 	// 描画開始
 	BeginRender();
 
@@ -285,9 +310,6 @@ void CRenderer::Draw(void)
 
 	// 3D描画用シェーダーをセット
 	m_pShader3D->Set(m_pContext.Get());
-
-	// インスタンシングの描いた数を数え直す
-	CInstancingRenderer::GetInstance()->BeginFrame();
 
 	// 3D のオブジェクトを描く画面へ描画 ( インスタンシングも描画番号ごとにここで描く )
 	{
@@ -346,6 +368,13 @@ void CRenderer::BeginRender(void)
 	m_pContext->ClearRenderTargetView(pRTV, m_BackBuffColor);
 	m_pContext->ClearDepthStencilView(m_pDepthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
+	SetDefaultState();
+}
+//=========================================================
+// 標準のステート・テクスチャ・マテリアルにする
+//=========================================================
+void CRenderer::SetDefaultState(void)
+{
 	// 標準のステート
 	SetBlendState(BLEND_ALPHA);
 	SetDepthState(DEPTH_ENABLE);
@@ -839,6 +868,63 @@ HRESULT CRenderer::CreateScreenQuad(void)
 	D3D11_SUBRESOURCE_DATA initData = {};
 	initData.pSysMem = aVtx;
 	return m_pDevice->CreateBuffer(&desc, &initData, &m_pScreenVtxBuffer);
+}
+//=========================================================
+// 好きな大きさの描画先テクスチャを作る
+//=========================================================
+HRESULT CRenderer::CreateViewTarget(UINT nWidth, UINT nHeight, ViewTarget& outTarget)
+{
+	outTarget = ViewTarget();
+	if (nWidth == 0 || nHeight == 0) return E_FAIL;
+
+	// 色を描くテクスチャ ( 背景を透明にしたいので、透明度を持つ形式 )
+	D3D11_TEXTURE2D_DESC texDesc = {};
+	texDesc.Width = nWidth;
+	texDesc.Height = nHeight;
+	texDesc.MipLevels = 1;
+	texDesc.ArraySize = 1;
+	texDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	texDesc.SampleDesc.Count = 1;
+	texDesc.Usage = D3D11_USAGE_DEFAULT;
+	texDesc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+	if (FAILED(m_pDevice->CreateTexture2D(&texDesc, nullptr, &outTarget.pTexture))) return E_FAIL;
+	if (FAILED(m_pDevice->CreateRenderTargetView(outTarget.pTexture.Get(), nullptr, &outTarget.pRTV))) return E_FAIL;
+	if (FAILED(m_pDevice->CreateShaderResourceView(outTarget.pTexture.Get(), nullptr, &outTarget.pSRV))) return E_FAIL;
+
+	// 奥行き ( 色のテクスチャと同じ大きさでないと一緒に使えない )
+	texDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+	texDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+	ComPtr<ID3D11Texture2D> pDepthTexture;
+	if (FAILED(m_pDevice->CreateTexture2D(&texDesc, nullptr, &pDepthTexture))) return E_FAIL;
+	if (FAILED(m_pDevice->CreateDepthStencilView(pDepthTexture.Get(), nullptr, &outTarget.pDSV))) return E_FAIL;
+
+	outTarget.nWidth = nWidth;
+	outTarget.nHeight = nHeight;
+
+	return S_OK;
+}
+//=========================================================
+// 描画先をこのテクスチャにして、消してから描き始める
+//=========================================================
+void CRenderer::BeginView(const ViewTarget& target, const D3DXCOLOR& clearCol)
+{
+	// 標準の状態にする ( 前のフレームで読んでいたテクスチャもここで外れる )
+	SetDefaultState();
+
+	// 描画先を変える
+	ID3D11RenderTargetView* pRTV = target.pRTV.Get();
+	m_pContext->OMSetRenderTargets(1, &pRTV, target.pDSV.Get());
+
+	// 描く範囲もテクスチャの大きさに合わせる
+	D3D11_VIEWPORT viewport = {};
+	viewport.Width = static_cast<float>(target.nWidth);
+	viewport.Height = static_cast<float>(target.nHeight);
+	viewport.MaxDepth = 1.0f;
+	m_pContext->RSSetViewports(1, &viewport);
+
+	// 色と奥行きを消す
+	m_pContext->ClearRenderTargetView(pRTV, clearCol);
+	m_pContext->ClearDepthStencilView(target.pDSV.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 }
 //=========================================================
 // テクスチャを画面全体に描く

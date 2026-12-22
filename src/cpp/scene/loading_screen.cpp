@@ -54,6 +54,7 @@ m_nOutTime(0),
 m_nTipsTime(0),
 m_nTipsIdx(0),
 m_fProgress(0.0f),
+m_isTips(true),
 m_isWait(true)
 {
 
@@ -112,9 +113,10 @@ void CLoadingScreen::Uninit(void)
 //=========================================================
 // 最初から表示を始める
 //=========================================================
-void CLoadingScreen::Start(bool isWait)
+void CLoadingScreen::Start(bool isWait, bool isTips)
 {
 	m_isWait = isWait;
+	m_isTips = isTips;
 	m_nTime = 0;
 	m_nOutTime = 0;
 	m_nTipsTime = 0;
@@ -172,6 +174,7 @@ void CLoadingScreen::Draw(const D3DXCOLOR& lineCol, const D3DXCOLOR& backCol)
 	buffer.fTipsAlpha = GetTipsAlpha();
 	buffer.fProgress = m_fProgress;
 	buffer.fTime = m_nTime * LOADINGINFO::FrameTime;
+	buffer.fTipsShow = m_isTips ? 1.0f : 0.0f;
 	pContext->UpdateSubresource(m_pLoadingBuffer.Get(), 0, nullptr, &buffer, 0, 0);
 
 	// ピクセルシェーダーの b10 へセット

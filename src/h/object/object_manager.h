@@ -34,6 +34,14 @@ public:
 
 	void Uninit(void);
 	void Update(void);
+
+	/// <summary>
+	/// 決めた範囲の描画番号だけ更新する ( ポーズ中に、ポーズ画面だけ動かす時に使う )
+	/// </summary>
+	/// <param name="nStart">最初の描画番号 ( これを含む )</param>
+	/// <param name="nEnd">最後の描画番号 ( これを含まない )</param>
+	void Update(int nStart, int nEnd);
+
 	void Draw(void);
 
 	/// <summary>
@@ -41,7 +49,8 @@ public:
 	/// </summary>
 	/// <param name="nStart">最初の描画番号 ( これを含む )</param>
 	/// <param name="nEnd">最後の描画番号 ( これを含まない )</param>
-	void Draw(int nStart, int nEnd);
+	/// <param name="nViewNo">この画面に描くオブジェクトだけ ( 0 は普通の画面 )</param>
+	void Draw(int nStart, int nEnd, int nViewNo = 0);
 
 	static CObjectManager* GetInstance(void);
 
