@@ -189,8 +189,8 @@ void CMeshComponent::Draw(void)
 	pRenderer->SetRasterizerState(CRenderer::RASTER_CULL_BACK);
 	pRenderer->ResetMaterial();
 
-	// 光るシェーダーの後は 3D シェーダーへ戻す
-	if (m_desc.isGlow) pRenderer->GetShader3D()->Set(pContext);
+	// 3D シェーダーへ戻す
+	pRenderer->GetShader3D()->Set(pContext);
 }
 //=========================================================
 // ライトありのシェーダーを準備

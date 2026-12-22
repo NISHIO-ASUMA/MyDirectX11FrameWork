@@ -27,6 +27,7 @@
 namespace
 {
 	constexpr float PI = 3.14159265f;
+	constexpr float LOOK_MIN = 1.0f;		// 向く場所がこれより近い時は向きを変えない
 	constexpr float MOVE_MIN = 0.01f;		// これより短い移動は止まっている扱い
 	constexpr float RISE_SPEED = 10.0f;		// これより速く上がっている時は地面にいない扱い
 
@@ -66,12 +67,15 @@ m_desc(desc),
 m_pRigidBody(nullptr),
 m_pVelocity(nullptr),
 m_moveDir(VECTOR3_NULL),
+m_moveVelocity(VECTOR3_NULL),
 m_groundNormal(D3DXVECTOR3(0.0f, 1.0f, 0.0f)),
 m_pGroundObject(nullptr),
 m_fAngle(0.0f),
 m_fTargetAngle(0.0f),
 m_isGround(false),
-m_isMove(false)
+m_isMove(false),
+m_isLookAt(false),
+m_isMoveVelocity(false)
 {
 	// 剛体が向きを空間情報へ入れた後、空間情報の更新より前に動かす
 	SetPriority(PRIORITY_PRETRANSFORM);
@@ -133,8 +137,10 @@ void CCharacterComponent::Update(void)
 	UpdateMove();
 	UpdateTurn();
 
-	// 移動の向きは毎フレーム受け取り直す
+	// 移動の向きと向く場所は毎フレーム受け取り直す
 	m_moveDir = VECTOR3_NULL;
+	m_isLookAt = false;
+	m_isMoveVelocity = false;
 }
 //=========================================================
 // このフレームの移動の向き
@@ -147,6 +153,29 @@ void CCharacterComponent::Move(const D3DXVECTOR3& dir)
 	if (fLength > 1.0f) moveDir /= fLength;
 
 	m_moveDir = moveDir;
+}
+//=========================================================
+// このフレームに向く場所
+//=========================================================
+void CCharacterComponent::LookAt(const D3DXVECTOR3& pos)
+{
+	if (m_pRigidBody == nullptr) return;
+
+	// 横の向きだけ見る
+	D3DXVECTOR3 dir = pos - m_pRigidBody->GetPosition();
+	dir.y = 0.0f;
+	m_isLookAt = true;
+
+	// 近すぎる時は今の向きのまま
+	if (D3DXVec3Length(&dir) > LOOK_MIN) m_fTargetAngle = DirToAngle(dir);
+}
+//=========================================================
+// このフレームの横の速さを直接決める
+//=========================================================
+void CCharacterComponent::MoveVelocity(const D3DXVECTOR3& velocity)
+{
+	m_moveVelocity = D3DXVECTOR3(velocity.x, 0.0f, velocity.z);
+	m_isMoveVelocity = true;
 }
 //=========================================================
 // ジャンプ
@@ -207,13 +236,21 @@ void CCharacterComponent::CheckGround(void)
 //=========================================================
 void CCharacterComponent::UpdateMove(void)
 {
+	// 直接決めた速度があればそれだけ使う
+	if (m_isMoveVelocity)
+	{
+		m_isMove = false;
+		m_pVelocity->SetHorizontalVelocity(m_moveVelocity);
+		return;
+	}
+
 	m_isMove = D3DXVec3Length(&m_moveDir) > MOVE_MIN;
 
 	// 縦の速度
 	m_pVelocity->SetHorizontalVelocity(m_moveDir * m_desc.fMoveSpeed);
 
-	// 進む向きを向く
-	if (m_isMove) m_fTargetAngle = DirToAngle(m_moveDir);
+	// 進む向きを向く ( 向く場所がある時はそちらを優先 )
+	if (m_isMove && !m_isLookAt) m_fTargetAngle = DirToAngle(m_moveDir);
 }
 //=========================================================
 // 向きの反映

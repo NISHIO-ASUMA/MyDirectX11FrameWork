@@ -15,6 +15,7 @@
 #include "component/character_component.h"
 #include "component/player_component.h"
 #include "component/wave_ride_component.h"
+#include "component/dodge_component.h"
 #include "object/object_manager.h"
 
 //=========================================================
@@ -74,6 +75,13 @@ CGameObject* CharactorFactory::PhysicsCharactor(const D3DXVECTOR3& pos, const D3
 
 	// キャラクターコンポーネントの追加
 	if (pObject->AddComponent<CCharacterComponent>() == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	// 回避コンポーネントの追加
+	if (pObject->AddComponent<CDodgeComponent>() == nullptr)
 	{
 		pObject->SetDeath();
 		return nullptr;

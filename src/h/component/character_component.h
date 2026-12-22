@@ -56,6 +56,12 @@ public:
 	void Move(const D3DXVECTOR3& dir);
 
 	/// <summary>
+	/// このフレームの横の速さを直接決める ( Move より優先。向きは変えない。回避など )
+	/// </summary>
+	/// <param name="velocity">横の速度 ( 1秒 )</param>
+	void MoveVelocity(const D3DXVECTOR3& velocity);
+
+	/// <summary>
 	/// ジャンプ ( 地面にいる時だけ )
 	/// </summary>
 	/// <returns>跳んだら true</returns>
@@ -67,6 +73,12 @@ public:
 	/// <param name="fAngle">Y軸の角度</param>
 	/// <param name="isImmediate">true ですぐにその向きにする</param>
 	void SetAngle(float fAngle, bool isImmediate = false);
+
+	/// <summary>
+	/// このフレームに向く場所 ( 移動の向きより優先。呼ばなくなれば進む向きを向く )
+	/// </summary>
+	/// <param name="pos">向く場所 ( ワールド )</param>
+	void LookAt(const D3DXVECTOR3& pos);
 
 	void SetMoveSpeed(float fSpeed) { m_desc.fMoveSpeed = fSpeed; }		// 移動の速さの設定
 	void SetJumpPower(float fPower) { m_desc.fJumpPower = fPower; }		// ジャンプの速さの設定
@@ -89,10 +101,13 @@ private:
 	CRigidBodyComponent* m_pRigidBody;	// 接地判定と向きに使う剛体
 	CVelocityComponent* m_pVelocity;	// 移動に使う速度
 	D3DXVECTOR3 m_moveDir;				// このフレームの移動の向き
+	D3DXVECTOR3 m_moveVelocity;			// このフレームの直接決めた速度
 	D3DXVECTOR3 m_groundNormal;			// 足元の面の向き
 	CGameObject* m_pGroundObject;		// 足元のオブジェクト
 	float m_fAngle;						// 今の角度
 	float m_fTargetAngle;				// 向きたい角度
 	bool m_isGround;					// 地面にいるか
 	bool m_isMove;						// 移動しているか
+	bool m_isLookAt;					// このフレームに向く場所があるか
+	bool m_isMoveVelocity;				// このフレームに直接決めた速度があるか
 };

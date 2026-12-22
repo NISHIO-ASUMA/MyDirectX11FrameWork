@@ -16,6 +16,7 @@
 #include <cmath>
 #include "core/manager.h"
 #include "camera/camera_mouse_system.h"
+#include "camera/camera_follow_system.h"
 
 //*********************************************************
 // 定数名前空間宣言
@@ -38,7 +39,10 @@ namespace CAMERAINFO
 CCamera::CCamera() : m_Camera{},
 m_pConstantBuffer(nullptr),
 m_systems(),
-m_isFreeMode(false)
+m_isFreeMode(false),
+m_isLockOn(false),
+m_fSaveDistance(0.0f),
+m_offset(VECTOR3_NULL)
 {
 
 }
@@ -101,6 +105,8 @@ void CCamera::Uninit(void)
 //=========================================================
 void CCamera::Update(void)
 {
+	m_offset = VECTOR3_NULL;
+
 	// 足した順にカメラシステムを更新
 	for (const auto& pSystem : m_systems)
 	{
@@ -110,6 +116,7 @@ void CCamera::Update(void)
 		if (m_isFreeMode && !pSystem->IsFreeUpdate()) continue;
 
 		pSystem->Update(m_Camera.posV, m_Camera.posR, m_Camera.rot, m_Camera.fDistance);
+		m_offset += pSystem->GetOffset();
 	}
 
 	// 角度の正規化
@@ -117,6 +124,44 @@ void CCamera::Update(void)
 
 	// 終わったシステムを外す
 	RemoveEndSystem();
+
+	// 離れすぎなどでロックオンが外れていたら追従に戻す
+	if (m_isLockOn && GetSystem<CCameraLockOnSystem>() == nullptr) EndLockOn();
+}
+//=========================================================
+// ロックオンを始める
+//=========================================================
+bool CCamera::StartLockOn(CTransformComponent* pPlayer, CTransformComponent* pEnemy, const CCameraLockOnSystem::Desc& desc)
+{
+	// 敵を替える時は前のロックオンを外す
+	RemoveSystem<CCameraLockOnSystem>();
+	if (CreateSystem<CCameraLockOnSystem>(pPlayer, pEnemy, desc) == nullptr)
+	{
+		EndLockOn();
+		return false;
+	}
+
+	// 終わった時に戻す距離を覚えておく
+	if (!m_isLockOn) m_fSaveDistance = m_Camera.fDistance;
+
+	SetSystemEnable<CCameraFollowSystem>(false);
+	m_isLockOn = true;
+
+	return true;
+}
+//=========================================================
+// ロックオンを終わる
+//=========================================================
+void CCamera::EndLockOn(void)
+{
+	if (!m_isLockOn) return;
+
+	RemoveSystem<CCameraLockOnSystem>();
+	m_isLockOn = false;
+
+	// 追従に戻して、距離もなめらかに戻す
+	SetSystemEnable<CCameraFollowSystem>(true);
+	if (CCameraFollowSystem* pFollow = GetSystem<CCameraFollowSystem>()) pFollow->ReturnDistance(m_fSaveDistance);
 }
 //=========================================================
 // カメラシステムを足す
@@ -148,6 +193,7 @@ void CCamera::ClearSystem(void)
 		pSystem->Uninit();
 	}
 	m_systems.clear();
+	m_isLockOn = false;
 }
 //=========================================================
 // 終わった・外してもらうシステムを外す
@@ -190,10 +236,14 @@ void CCamera::SetCamera(ID3D11DeviceContext* pContext)
 //=========================================================
 void CCamera::UpdateMatrix(void)
 {
+	// 揺れなどのずれを足す ( 元の位置は変えない )
+	const D3DXVECTOR3 posV = m_Camera.posV + m_offset;
+	const D3DXVECTOR3 posR = m_Camera.posR + m_offset;
+
 	// ビューマトリックスの作成
 	D3DXMatrixLookAtLH(&m_Camera.mtxView,
-		&m_Camera.posV,
-		&m_Camera.posR,
+		&posV,
+		&posR,
 		&m_Camera.vecU);
 
 	// プロジェクションマトリックスの作成

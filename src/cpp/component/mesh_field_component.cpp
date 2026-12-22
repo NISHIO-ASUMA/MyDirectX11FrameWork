@@ -15,10 +15,21 @@
 //*********************************************************
 #include <cmath>
 #include <algorithm>
+#include "core/manager.h"
+#include "core/renderer.h"
+#include "core/shader.h"
 #include "object/game_object.h"
 #include "component/transform_component.h"
 #include "component/rigidbody_component.h"
 #include "physics/collider_shape.h"
+
+//*********************************************************
+// 定数名前空間宣言
+//*********************************************************
+namespace FIELDINFO
+{
+	constexpr float BoxThickness = 100.0f;	// 平らな時の箱の厚み ( 速く落ちてもすり抜けないように )
+}
 
 //*********************************************************
 // このファイル内だけで使う処理
@@ -69,9 +80,8 @@ namespace
 CMeshFieldComponent::CMeshFieldComponent(const Mesh::FieldParam& field, const Mesh::Desc& desc) : CMeshComponent(desc),
 m_field(field),
 m_heights(),
-m_waveHeights(),
 m_waves(),
-m_isWaveDirty(false)
+m_pWaveBuffer(nullptr)
 {
 	// 分割数を範囲内にする
 	m_field.nDivX = Mesh::ClampDiv(m_field.nDivX);
@@ -94,6 +104,13 @@ HRESULT CMeshFieldComponent::Init(void)
 {
 	if (FAILED(CMeshComponent::Init())) return E_FAIL;
 
+	// 波の定数バッファの生成
+	D3D11_BUFFER_DESC desc = {};
+	desc.ByteWidth = sizeof(WaveBuffer);
+	desc.Usage = D3D11_USAGE_DEFAULT;
+	desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+	if (FAILED(CManager::GetInstance()->GetRenderer()->GetDevice()->CreateBuffer(&desc, nullptr, &m_pWaveBuffer))) return E_FAIL;
+
 	// 地面の一覧に入れる
 	GetFieldList().push_back(this);
 
@@ -109,6 +126,7 @@ void CMeshFieldComponent::Uninit(void)
 	list.erase(std::remove(list.begin(), list.end(), this), list.end());
 
 	m_waves.clear();
+	m_pWaveBuffer.Reset();
 	CMeshComponent::Uninit();
 }
 //=========================================================
@@ -119,9 +137,6 @@ void CMeshFieldComponent::Update(void)
 	// UV を流すなど共通の更新
 	CMeshComponent::Update();
 
-	// 波が無く、消し終わっていれば何もしない
-	if (m_waves.empty() && !m_isWaveDirty) return;
-
 	// 時間を進めて、終わった波を消す
 	for (Wave& wave : m_waves)
 	{
@@ -129,13 +144,6 @@ void CMeshFieldComponent::Update(void)
 	}
 	m_waves.erase(std::remove_if(m_waves.begin(), m_waves.end(),
 		[](const Wave& wave) { return wave.nTime >= wave.param.nLife; }), m_waves.end());
-
-	// 頂点の波の高さを計算して形を作り直す
-	UpdateWaveHeight();
-	RequestRebuild();
-
-	// 波が無くなったら、0 にした今回で終わり
-	m_isWaveDirty = !m_waves.empty();
 }
 //=========================================================
 // 分割数の設定
@@ -147,9 +155,7 @@ void CMeshFieldComponent::SetDiv(int nDivX, int nDivZ)
 
 	// 頂点の数が変わるので起伏と波は作り直し
 	m_heights.clear();
-	m_waveHeights.clear();
 	m_waves.clear();
-	m_isWaveDirty = false;
 	ResizeHeight();
 	RequestRebuild();
 }
@@ -294,6 +300,16 @@ bool CMeshFieldComponent::RebuildCollider(void)
 //=========================================================
 ColliderShape CMeshFieldComponent::CreateColliderShape(void)
 {
+	// 平らなら箱1個で済ませる ( 上の面を地面の高さに合わせる )
+	const float fHeight = m_heights.front();
+	const bool isFlat = std::all_of(m_heights.begin(), m_heights.end(), [fHeight](float fValue) { return fValue == fHeight; });
+	if (isFlat)
+	{
+		const D3DXVECTOR2 size = GetSize();
+		return ColliderShape::BoxFromSize(D3DXVECTOR3(size.x, FIELDINFO::BoxThickness, size.y),
+			D3DXVECTOR3(0.0f, fHeight - FIELDINFO::BoxThickness * HALF, 0.0f));
+	}
+
 	// インデックスは今の形の物を使う
 	ApplyRebuild();
 
@@ -328,9 +344,10 @@ void CMeshFieldComponent::AddWave(const D3DXVECTOR3& pos, const Mesh::WaveParam&
 	newWave.center = D3DXVECTOR2(local.x, local.z);
 	newWave.param = wave;
 	newWave.nTime = 0;
-	m_waves.push_back(newWave);
 
-	m_isWaveDirty = true;
+	// 多すぎる時は一番古い波を消す
+	if (static_cast<int>(m_waves.size()) >= Mesh::MAX_WAVE) m_waves.erase(m_waves.begin());
+	m_waves.push_back(newWave);
 }
 //=========================================================
 // 波を消す
@@ -338,9 +355,6 @@ void CMeshFieldComponent::AddWave(const D3DXVECTOR3& pos, const Mesh::WaveParam&
 void CMeshFieldComponent::ClearWave(void)
 {
 	m_waves.clear();
-
-	// 次の更新で波の高さを 0 に戻す
-	m_isWaveDirty = true;
 }
 //=========================================================
 // その場所の地面の高さ
@@ -484,7 +498,7 @@ void CMeshFieldComponent::BuildMesh(std::vector<VERTEX_3D>& outVtx, std::vector<
 		for (int nX = 0; nX < nNumX; nX++)
 		{
 			VERTEX_3D& vtx = outVtx[GetVtxIdx(nX, nZ)];
-			vtx.pos = GetVertexPos(nX, nZ);
+			vtx.pos = GetVertexPos(nX, nZ, false);	// 波はシェーダーで足す
 			vtx.nor = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
 			vtx.tex = D3DXVECTOR2(static_cast<float>(nX) / nDivX, static_cast<float>(nZ) / nDivZ);
 		}
@@ -542,32 +556,68 @@ bool CMeshFieldComponent::FindCell(const D3DXVECTOR3& pos, Cell& outCell, D3DXVE
 	return true;
 }
 //=========================================================
-// 頂点ごとの波の高さを計算
+// 波がある時は波用のシェーダーを使う
 //=========================================================
-void CMeshFieldComponent::UpdateWaveHeight(void)
+void CMeshFieldComponent::SetShaderLit(CRenderer* pRenderer)
 {
-	std::fill(m_waveHeights.begin(), m_waveHeights.end(), 0.0f);
-
-	for (const Wave& wave : m_waves)
+	// 波が無ければ普通に描く
+	if (m_waves.empty())
 	{
-		// まだ届いていない所は計算しない
-		const float fFront = wave.param.fSpeed * wave.nTime;
-
-		for (int nZ = 0; nZ <= m_field.nDivZ; nZ++)
-		{
-			for (int nX = 0; nX <= m_field.nDivX; nX++)
-			{
-				const D3DXVECTOR2 diff = GetVertexXZ(nX, nZ) - wave.center;
-				const float fDist = sqrtf(diff.x * diff.x + diff.y * diff.y);
-				if (fDist >= fFront) continue;
-
-				m_waveHeights[GetVtxIdx(nX, nZ)] += CalcWave(wave, fDist);
-			}
-		}
+		CMeshComponent::SetShaderLit(pRenderer);
+		return;
 	}
+
+	// 波の値を詰める
+	WaveBuffer buffer = {};
+	buffer.nNumWave = (std::min)(static_cast<int>(m_waves.size()), Mesh::MAX_WAVE);
+	buffer.blockSize = m_field.blockSize;
+	for (int nCnt = 0; nCnt < buffer.nNumWave; nCnt++)
+	{
+		const Wave& wave = m_waves[nCnt];
+		WaveData& data = buffer.waves[nCnt];
+		data.center = wave.center;
+		data.fFront = wave.param.fSpeed * wave.nTime;
+		data.fRange = wave.param.fWaveLength * wave.param.nNumWave;
+		data.fWaveLength = wave.param.fWaveLength;
+		data.fHeight = wave.param.fHeight * CalcWaveTime(wave);
+	}
+
+	// 頂点シェーダーの b9 へセット
+	ID3D11DeviceContext* pContext = pRenderer->GetDeviceContext();
+	pContext->UpdateSubresource(m_pWaveBuffer.Get(), 0, nullptr, &buffer, 0, 0);
+	ID3D11Buffer* pBuffer = m_pWaveBuffer.Get();
+	pContext->VSSetConstantBuffers(Mesh::WAVE_SLOT, 1, &pBuffer);
+
+	// 波用シェーダーとマテリアル
+	pRenderer->GetShaderFieldWave()->Set(pContext);
+	pRenderer->SetMaterial(GetDesc().col, GetDesc().emissive);
 }
 //=========================================================
-// 中心からの距離の波の高さ
+// 頂点の波の高さ
+//=========================================================
+float CMeshFieldComponent::CalcWaveHeight(int nX, int nZ) const
+{
+	const D3DXVECTOR2 xz = GetVertexXZ(nX, nZ);
+
+	float fHeight = 0.0f;
+	for (const Wave& wave : m_waves)
+	{
+		const D3DXVECTOR2 diff = xz - wave.center;
+		fHeight += CalcWave(wave, sqrtf(diff.x * diff.x + diff.y * diff.y));
+	}
+
+	return fHeight;
+}
+//=========================================================
+// 時間での弱まり方 ( 始めは強いまま、終わりに向けて消える )
+//=========================================================
+float CMeshFieldComponent::CalcWaveTime(const Wave& wave)
+{
+	const float fRate = static_cast<float>(wave.nTime) / wave.param.nLife;
+	return 1.0f - fRate * fRate;
+}
+//=========================================================
+// 中心からの距離の波の高さ ( field_wave3d.hlsl と同じ式 )
 //=========================================================
 float CMeshFieldComponent::CalcWave(const Wave& wave, float fDist)
 {
@@ -583,11 +633,7 @@ float CMeshFieldComponent::CalcWave(const Wave& wave, float fDist)
 	const float fFront = (std::min)(fBehind / (param.fWaveLength * 0.25f), 1.0f);
 	const float fTail = 1.0f - fBehind / fLength;
 
-	// 時間でだんだん弱くなる ( 始めは強いまま、終わりに向けて消える )
-	const float fRate = static_cast<float>(wave.nTime) / param.nLife;
-	const float fTime = 1.0f - fRate * fRate;
-
-	return param.fHeight * fShape * fFront * fTail * fTime;
+	return param.fHeight * fShape * fFront * fTail * CalcWaveTime(wave);
 }
 //=========================================================
 // 頂点の位置 ( ローカル )
@@ -598,10 +644,7 @@ D3DXVECTOR3 CMeshFieldComponent::GetVertexPos(int nX, int nZ, bool isWave) const
 	float fHeight = GetHeight(nX, nZ);
 
 	// 波を足す
-	if (isWave && IsInRange(nX, nZ))
-	{
-		fHeight += m_waveHeights[GetVtxIdx(nX, nZ)];
-	}
+	if (isWave) fHeight += CalcWaveHeight(nX, nZ);
 
 	return D3DXVECTOR3(xz.x, fHeight, xz.y);
 }
@@ -636,5 +679,4 @@ void CMeshFieldComponent::ResizeHeight(void)
 {
 	const size_t nNumVtx = static_cast<size_t>(m_field.nDivX + 1) * (m_field.nDivZ + 1);
 	m_heights.resize(nNumVtx, 0.0f);
-	m_waveHeights.resize(nNumVtx, 0.0f);
 }

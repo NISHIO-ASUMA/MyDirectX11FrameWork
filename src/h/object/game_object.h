@@ -79,6 +79,8 @@ public:
 	bool IsDeath(void) const { return m_isDeath; }				// 死亡しているか
 	void SetActive(bool isActive) { m_isActive = isActive; }	// 更新するかの設定
 	bool IsActive(void) const { return m_isActive; }			// 更新するか
+	void SetHitStop(int nFrame) { m_nHitStop = (std::max)(m_nHitStop, nFrame); }	// 少しの間止める ( 次のフレームから。描画はする )
+	bool IsHitStop(void) const { return m_isHitStop; }			// ヒットストップ中か
 	PRIORITY GetPriority(void) const { return m_priority; }		// 描画番号の取得
 
 	/// <summary>
@@ -205,4 +207,6 @@ private:
 	PRIORITY m_priority;	// 描画番号
 	bool m_isDeath;			// 死亡フラグ
 	bool m_isActive;		// 更新するか
+	int m_nHitStop;			// 止める残りのフレーム数
+	bool m_isHitStop;		// このフレームは止まっているか
 };

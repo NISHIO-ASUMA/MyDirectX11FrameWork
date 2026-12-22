@@ -21,7 +21,8 @@
 //*********************************************************
 namespace CAMERAFOLLOWINFO
 {
-	constexpr float RotCheck = 0.0001f;	// これより角度が変わっていたら外から動かされた
+	constexpr float DistanceCheck = 1.0f;	// これより近づいたら距離を戻し終わり
+	constexpr float RotCheck = 0.0001f;		// これより角度が変わっていたら外から動かされた
 }
 
 //=========================================================
@@ -39,6 +40,8 @@ m_desc(desc),
 m_pTarget(pTarget),
 m_lastTargetPos(VECTOR3_NULL),
 m_lastRot(VECTOR3_NULL),
+m_fReturnDistance(0.0f),
+m_fLastDistance(0.0f),
 m_nWait(0),
 m_isFirst(true),
 m_isSnap(true)
@@ -108,6 +111,16 @@ void CCameraFollowSystem::Update(D3DXVECTOR3& posV, D3DXVECTOR3& posR, D3DXVECTO
 			// 近い方から回る
 			rot.y = NormalAngle(rot.y + NormalAngle(fBehind - rot.y) * m_desc.fTurnRate);
 		}
+	}
+
+	// 距離を戻す ( 途中でホイールを動かしたらやめる )
+	if (m_fReturnDistance > 0.0f)
+	{
+		const bool isTouch = m_fLastDistance > 0.0f && m_fLastDistance != fDistance;
+		if (!isTouch) fDistance += (m_fReturnDistance - fDistance) * m_desc.fFollowRate;
+		m_fLastDistance = fDistance;
+
+		if (isTouch || fabsf(m_fReturnDistance - fDistance) < CAMERAFOLLOWINFO::DistanceCheck) m_fReturnDistance = 0.0f;
 	}
 
 	// 注視点・角度・距離から視点を出す

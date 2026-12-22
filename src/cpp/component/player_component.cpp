@@ -19,12 +19,16 @@
 #include "object/game_object.h"
 #include "component/character_component.h"
 #include "component/motion_component.h"
+#include "component/dodge_component.h"
+#include "component/transform_component.h"
 
 //=========================================================
 // コンストラクタ
 //=========================================================
 CPlayerComponent::CPlayerComponent() : CComponent(),
 m_pCharacter(nullptr),
+m_pTransform(nullptr),
+m_pDodge(nullptr),
 m_pMotion(nullptr),
 m_nActionMotion(-1),
 m_isAction(false)
@@ -51,6 +55,7 @@ HRESULT CPlayerComponent::Init(void)
 		return E_FAIL;
 	}
 
+	GetOwner()->TryGetComponent(m_pTransform);
 	GetOwner()->TryGetComponent(m_pMotion);
 
 	return S_OK;
@@ -61,6 +66,8 @@ HRESULT CPlayerComponent::Init(void)
 void CPlayerComponent::Uninit(void)
 {
 	m_pCharacter = nullptr;
+	m_pTransform = nullptr;
+	m_pDodge = nullptr;
 	m_pMotion = nullptr;
 }
 //=========================================================
@@ -69,6 +76,14 @@ void CPlayerComponent::Uninit(void)
 void CPlayerComponent::Update(void)
 {
 	if (m_pCharacter == nullptr) return;
+
+	// 回避中は何もしない ( 後から付いた時のために無ければ探し直す )
+	if (m_pDodge == nullptr) GetOwner()->TryGetComponent(m_pDodge);
+	if (m_pDodge && m_pDodge->IsDodge()) return;
+
+	// ロックオン中は敵の方を向く ( 攻撃中も )
+	CTransformComponent* pEnemy = GetLockOnEnemy();
+	if (pEnemy) m_pCharacter->LookAt(pEnemy->GetWorldPos());
 
 	// 攻撃などのモーション中は動かない ( 終わるか別のモーションになったら戻る )
 	if (m_isAction)
@@ -81,11 +96,26 @@ void CPlayerComponent::Update(void)
 		m_isAction = false;
 	}
 
+	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
+	const D3DXVECTOR3 dir = GetInputDir(pEnemy);
+
+	// 回避
+	if (m_pDodge && pKeyboard && pKeyboard->GetTrigger(DIK_LCONTROL))
+	{
+		// 入力が無い時、ロックオン中なら敵から離れる
+		D3DXVECTOR3 dodgeDir = dir;
+		if (pEnemy && m_pTransform && D3DXVec3LengthSq(&dodgeDir) <= 0.0f)
+		{
+			dodgeDir = m_pTransform->GetWorldPos() - pEnemy->GetWorldPos();
+		}
+
+		if (m_pDodge->Start(dodgeDir)) return;
+	}
+
 	// 移動
-	m_pCharacter->Move(GetInputDir());
+	m_pCharacter->Move(dir);
 
 	// ジャンプ
-	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
 	if (pKeyboard && pKeyboard->GetTrigger(DIK_SPACE))
 	{
 		m_pCharacter->Jump();
@@ -94,9 +124,23 @@ void CPlayerComponent::Update(void)
 	UpdateMotion();
 }
 //=========================================================
-// カメラから見た入力の向き
+// 自分がロックオンしている敵
 //=========================================================
-D3DXVECTOR3 CPlayerComponent::GetInputDir(void) const
+CTransformComponent* CPlayerComponent::GetLockOnEnemy(void) const
+{
+	CCamera* pCamera = CManager::GetInstance()->GetCamera();
+	if (pCamera == nullptr || !pCamera->IsLockOn()) return nullptr;
+
+	// 他のキャラクターのロックオンなら関係ない
+	CCameraLockOnSystem* pLockOn = pCamera->GetSystem<CCameraLockOnSystem>();
+	if (pLockOn == nullptr || pLockOn->GetPlayer() != m_pTransform) return nullptr;
+
+	return pLockOn->GetEnemy();
+}
+//=========================================================
+// 入力の向き ( ロックオン中は敵の方が前 )
+//=========================================================
+D3DXVECTOR3 CPlayerComponent::GetInputDir(const CTransformComponent* pEnemy) const
 {
 	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
 	CCamera* pCamera = CManager::GetInstance()->GetCamera();
@@ -115,6 +159,15 @@ D3DXVECTOR3 CPlayerComponent::GetInputDir(void) const
 	// カメラの前を横だけにする
 	D3DXVECTOR3 front = pCamera->GetPosR() - pCamera->GetPosV();
 	front.y = 0.0f;
+
+	// ロックオン中は敵の方を前にする ( 近すぎる時はカメラの前のまま )
+	if (pEnemy && m_pTransform)
+	{
+		D3DXVECTOR3 toEnemy = pEnemy->GetWorldPos() - m_pTransform->GetWorldPos();
+		toEnemy.y = 0.0f;
+		if (D3DXVec3Length(&toEnemy) > Config::LOCKON_MIN) front = toEnemy;
+	}
+
 	if (D3DXVec3LengthSq(&front) <= 0.0f) front = D3DXVECTOR3(0.0f, 0.0f, 1.0f);
 	D3DXVec3Normalize(&front, &front);
 
@@ -139,6 +192,13 @@ void CPlayerComponent::PlayAction(int nMotion, int nBlendFrame)
 	m_pMotion->SetLoop(false);
 	m_nActionMotion = nMotion;
 	m_isAction = true;
+}
+//=========================================================
+// 攻撃などのモーション中か ( 回避中も含む )
+//=========================================================
+bool CPlayerComponent::IsAction(void) const
+{
+	return m_isAction || (m_pDodge && m_pDodge->IsDodge());
 }
 //=========================================================
 // モーションの切り替え

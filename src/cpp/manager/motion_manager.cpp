@@ -87,6 +87,25 @@ int CMotionManager::Register(const char* pFileName)
 	return static_cast<int>(m_aMotionFile.size()) - 1;
 }
 //=========================================================
+// パーツのモデルのパスを調べる
+//=========================================================
+std::vector<std::string> CMotionManager::GetModelPath(const char* pFileName) const
+{
+	std::vector<std::string> aPath;
+	if (pFileName == nullptr || pFileName[0] == '\0') return aPath;
+
+	// ファイルの文字だけ読む ( モデルは読まないので軽い )
+	CMotionLoad::MOTION_DATA data;
+	if (FAILED(CMotionLoad::Load(MakeFilePath(pFileName).c_str(), data))) return aPath;
+
+	for (const auto& part : data.Parts)
+	{
+		if (!part.ModelPath.empty()) aPath.push_back(part.ModelPath);
+	}
+
+	return aPath;
+}
+//=========================================================
 // モーションファイルの取得
 //=========================================================
 const CMotionManager::MOTION_FILE* CMotionManager::GetData(int nIdx) const

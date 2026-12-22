@@ -1,6 +1,6 @@
 //=========================================================
 //
-// フェード処理 [ fade.cpp ]
+// 画面切り替え処理 [ fade.cpp ]
 // Author : Asuma Nishio
 //
 //=========================================================
@@ -13,28 +13,37 @@
 //*********************************************************
 // インクルードファイル
 //*********************************************************
+#include <cmath>
 #include "core/manager.h"
-#include "core/renderer.h"
+#include "core/debugproc.h"
 #include "core/shader.h"
+#include "scene/loading_screen.h"
 #include "scene/scene.h"
+#include "utility/tween.h"
 
 //*********************************************************
 // 定数名前空間宣言
 //*********************************************************
 namespace FADEINFO
 {
-	constexpr UINT WorldSlot = 1;	// ワールド行列の定数バッファのスロット
+	constexpr UINT SlashSlot = 10;	// シェーダーへ渡す値のスロット ( b10 )
+	constexpr float LoadTime = 8.0f;	// 1フレームで読み込みに使っていい時間 ( ミリ秒。1フレームは約16ミリ秒 )
+	constexpr const char* ShaderFile = "data/SHADER/slash_transition.hlsl";	// 斬撃のシェーダー
 }
 
 //=========================================================
 // コンストラクタ
 //=========================================================
-CFade::CFade() : m_pVtxBuffer(nullptr),
-m_pWorldBuffer(nullptr),
-m_col(COLOR_BLACK),
+CFade::CFade() : m_pShader(nullptr),
+m_pSlashBuffer(nullptr),
+m_screen(),
+m_pLoading(nullptr),
+m_loadList(),
+m_pScene(nullptr),
+m_desc(),
 m_fade(FADE_NONE),
-m_isDirty(false),
-m_pScene(nullptr)
+m_nTime(0),
+m_isFirst(true)
 {
 
 }
@@ -50,45 +59,46 @@ CFade::~CFade()
 //=========================================================
 HRESULT CFade::Init(ID3D11Device* pDevice)
 {
-	// 頂点情報の作成
-	VERTEX_3D pVtx[BASEVERTEX];
-	SetVertex(pVtx);
+	// 斬撃のシェーダーの読み込み
+	m_pShader = std::make_unique<CShader>();
+	if (FAILED(m_pShader->Init(pDevice, FADEINFO::ShaderFile))) return E_FAIL;
 
-	// 頂点バッファの生成
-	D3D11_BUFFER_DESC vtxDesc = {};
-	vtxDesc.ByteWidth = sizeof(VERTEX_3D) * BASEVERTEX;
-	vtxDesc.Usage = D3D11_USAGE_DEFAULT;
-	vtxDesc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+	// シェーダーへ渡す値のバッファの生成
+	D3D11_BUFFER_DESC desc = {};
+	desc.ByteWidth = sizeof(SlashBuffer);
+	desc.Usage = D3D11_USAGE_DEFAULT;
+	desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+	if (FAILED(pDevice->CreateBuffer(&desc, nullptr, &m_pSlashBuffer))) return E_FAIL;
 
-	D3D11_SUBRESOURCE_DATA vtxData = {};
-	vtxData.pSysMem = pVtx;
+	// ロード画面の生成
+	m_pLoading = std::make_unique<CLoadingScreen>();
+	if (FAILED(m_pLoading->Init(pDevice))) return E_FAIL;
 
-	if (FAILED(pDevice->CreateBuffer(&vtxDesc, &vtxData, &m_pVtxBuffer))) return E_FAIL;
-
-	// ワールド行列は単位行列のまま使う
-	D3DXMATRIX mtxWorld;
-	D3DXMatrixIdentity(&mtxWorld);
-
-	D3D11_BUFFER_DESC worldDesc = {};
-	worldDesc.ByteWidth = sizeof(D3DXMATRIX);
-	worldDesc.Usage = D3D11_USAGE_IMMUTABLE;
-	worldDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-
-	D3D11_SUBRESOURCE_DATA worldData = {};
-	worldData.pSysMem = &mtxWorld;
-
-	if (FAILED(pDevice->CreateBuffer(&worldDesc, &worldData, &m_pWorldBuffer))) return E_FAIL;
-
-	return S_OK;
+	// 今の画面を写し取るテクスチャの生成
+	return CManager::GetInstance()->GetRenderer()->CreateScreenTarget(m_screen);
 }
 //=========================================================
 // 終了処理
 //=========================================================
 void CFade::Uninit(void)
 {
+	m_loadList.Clear();
 	m_pScene.reset();
-	m_pWorldBuffer.Reset();
-	m_pVtxBuffer.Reset();
+
+	if (m_pLoading)
+	{
+		m_pLoading->Uninit();
+		m_pLoading.reset();
+	}
+
+	m_screen = CRenderer::ScreenTarget();
+	m_pSlashBuffer.Reset();
+
+	if (m_pShader)
+	{
+		m_pShader->Uninit();
+		m_pShader.reset();
+	}
 }
 //=========================================================
 // 更新処理
@@ -97,113 +107,155 @@ void CFade::Update(void)
 {
 	if (m_fade == FADE_NONE) return;
 
-	if (m_fade == FADE_IN)
+	// ロード画面を出している間
+	if (m_fade == FADE_LOAD)
 	{
-		// だんだん透明にする
-		m_col.a -= AlphaFade;
-
-		if (m_col.a <= 0.0f)
-		{
-			m_col.a = 0.0f;
-			m_fade = FADE_NONE;
-		}
-	}
-	else if (m_fade == FADE_OUT)
-	{
-		// だんだん不透明にする
-		m_col.a += AlphaFade;
-
-		if (m_col.a >= 1.0f)
-		{
-			m_col.a = 1.0f;
-			m_fade = FADE_IN;
-
-			// 真っ暗になったらシーンを切り替える
-			CManager::GetInstance()->SetScene(std::move(m_pScene));
-		}
+		UpdateLoad();
+		return;
 	}
 
-	m_isDirty = true;
+	// 時間を進める
+	m_nTime++;
+
+	// 最後の1枚 ( 完全に閉じた画面 ) を描いてから次へ進む
+	// ( 割れかけのままロード画面に変わらないように )
+	if (m_nTime <= GetEndFrame()) return;
+
+	if (m_fade == FADE_OUT)
+	{
+		// 画面が完全に閉じたので、ロード画面を出して読み込みを始める
+		StartLoad();
+	}
+	else
+	{
+		// 開き終わったので普通の画面に戻る
+		m_fade = FADE_NONE;
+	}
 }
 //=========================================================
 // 描画処理
 //=========================================================
 void CFade::Draw(void)
 {
-	// 完全に透明なら描画しない
-	if (m_col.a <= 0.0f) return;
+	// 切り替え中だけ描く
+	if (m_fade == FADE_NONE) return;
+
+	// ロード画面を出している間は、ロード画面だけ描く
+	if (m_fade == FADE_LOAD)
+	{
+		m_pLoading->Draw(m_desc.lineCol, m_desc.backCol);
+		return;
+	}
+
+	// 今の画面を写し取る ( これを割って動かす )
+	if (!CopyBackBuffer()) return;
+
+	const bool isOpen = (m_fade == FADE_IN);
+
+	// 始めの nCutFrame で斬って、残りの時間で割る ( それぞれ 0～1 にする )
+	const float fCut = static_cast<float>(m_nTime) / (std::max)(m_desc.nCutFrame, 1);
+	const float fOpen = static_cast<float>(m_nTime - m_desc.nCutFrame) / (std::max)(GetSplitFrame(), 1);
+
+	// 閉じる時はじわっと割れ始めて一気に、開く時はゆっくり割れ始めてゆっくり止まる
+	const Tween::EASE ease = isOpen ? Tween::EASE_INOUT_SINE : Tween::EASE_IN_QUAD;
+	const float fAngle = D3DXToRadian(isOpen ? m_desc.fInAngle : m_desc.fOutAngle);
+
+	// シェーダーへ渡す値を詰める
+	SlashBuffer buffer = {};
+	buffer.lineCol = m_desc.lineCol;
+	buffer.backCol = m_desc.backCol;
+	buffer.lineDir = D3DXVECTOR2(cosf(fAngle), sinf(fAngle));
+	buffer.fCutRate = std::clamp(fCut, 0.0f, 1.0f);
+	buffer.fOpenRate = Tween::Ease(ease, std::clamp(fOpen, 0.0f, 1.0f));
+	buffer.fLineWidth = m_desc.fLineWidth;
+	buffer.fSlide = m_desc.fSlide;
+	buffer.fIsOpen = isOpen ? 1.0f : 0.0f;
 
 	CRenderer* pRenderer = CManager::GetInstance()->GetRenderer();
 	ID3D11DeviceContext* pContext = pRenderer->GetDeviceContext();
+	pContext->UpdateSubresource(m_pSlashBuffer.Get(), 0, nullptr, &buffer, 0, 0);
 
-	// 色が変わっていたら頂点を作り直す
-	if (m_isDirty)
-	{
-		VERTEX_3D pVtx[BASEVERTEX];
-		SetVertex(pVtx);
-		pContext->UpdateSubresource(m_pVtxBuffer.Get(), 0, nullptr, pVtx, 0, 0);
-		m_isDirty = false;
-	}
+	// ピクセルシェーダーの b10 へセット
+	ID3D11Buffer* pBuffer = m_pSlashBuffer.Get();
+	pContext->PSSetConstantBuffers(FADEINFO::SlashSlot, 1, &pBuffer);
 
-	// 頂点シェーダーのb1へセット
-	ID3D11Buffer* pWorldBuffer = m_pWorldBuffer.Get();
-	pContext->VSSetConstantBuffers(FADEINFO::WorldSlot, 1, &pWorldBuffer);
-
-	// 2D描画用シェーダーをセット
-	pRenderer->GetShader2D()->Set(pContext);
-
-	// 白テクスチャをセット
-	ID3D11ShaderResourceView* pTexture = pRenderer->GetWhiteTexture();
-	pContext->PSSetShaderResources(0, 1, &pTexture);
-
-	// 一番手前に半透明で描画
-	pRenderer->SetDepthState(CRenderer::DEPTH_DISABLE);
+	// 画面全体を上書きで描く
+	pRenderer->SetBlendState(CRenderer::BLEND_NONE);
+	pRenderer->DrawFullScreen(m_screen.pSRV.Get(), m_pShader.get());
 	pRenderer->SetBlendState(CRenderer::BLEND_ALPHA);
-
-	// 頂点バッファをセット
-	UINT stride = sizeof(VERTEX_3D);
-	UINT offset = 0;
-	ID3D11Buffer* pVtxBuffer = m_pVtxBuffer.Get();
-	pContext->IASetVertexBuffers(0, 1, &pVtxBuffer, &stride, &offset);
-
-	// 描画
-	pContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-	pContext->Draw(BASEVERTEX, 0);
-
-	// 元に戻す
-	pRenderer->SetDepthState(CRenderer::DEPTH_ENABLE);
 }
 //=========================================================
-// フェードの設定
+// 画面を閉じてからシーンを切り替える
 //=========================================================
 void CFade::SetFade(std::unique_ptr<CScene> pNewScene)
 {
-	// フェード中なら受け付けない
+	// 切り替え中なら受け付けない
 	if (m_fade != FADE_NONE) return;
 
-	// 次のシーンを預かってフェードアウト開始
+	// 次のシーンを預かって、画面を閉じ始める
 	m_pScene = std::move(pNewScene);
 	m_fade = FADE_OUT;
+	m_nTime = 0;
+
+	// 起動した時はまだ割る画面が無いので、閉じ終わった所から始める
+	if (m_isFirst) m_nTime = GetEndFrame();
 }
 //=========================================================
-// 頂点情報の作成
+// 次のシーンの読み込みを始める
 //=========================================================
-void CFade::SetVertex(VERTEX_3D* pVtx) const
+void CFade::StartLoad(void)
 {
-	// 画面全体を覆う四角形
-	pVtx[0].pos = D3DXVECTOR3(0.0f, 0.0f, 0.0f);
-	pVtx[1].pos = D3DXVECTOR3(SCREEN_WIDTH, 0.0f, 0.0f);
-	pVtx[2].pos = D3DXVECTOR3(0.0f, SCREEN_HEIGHT, 0.0f);
-	pVtx[3].pos = D3DXVECTOR3(SCREEN_WIDTH, SCREEN_HEIGHT, 0.0f);
+	m_fade = FADE_LOAD;
 
-	pVtx[0].tex = D3DXVECTOR2(0.0f, 0.0f);
-	pVtx[1].tex = D3DXVECTOR2(1.0f, 0.0f);
-	pVtx[2].tex = D3DXVECTOR2(0.0f, 1.0f);
-	pVtx[3].tex = D3DXVECTOR2(1.0f, 1.0f);
+	// 次のシーンに、使う物をリストへ書いてもらう
+	m_loadList.Clear();
+	if (m_pScene) m_pScene->SetupLoad(m_loadList);
 
-	for (int nCnt = 0; nCnt < BASEVERTEX; nCnt++)
-	{
-		pVtx[nCnt].nor = D3DXVECTOR3(0.0f, 0.0f, -1.0f);
-		pVtx[nCnt].col = m_col;
-	}
+	// 起動した時は待たせないように、読み終わったらすぐ始める
+	m_pLoading->Start(!m_isFirst);
+	m_isFirst = false;
+}
+//=========================================================
+// 少しずつ読み込む
+//=========================================================
+void CFade::UpdateLoad(void)
+{
+	// ロード画面が全部出てから読み始める ( 出てくる動きがカクカクしないように )
+	if (m_pLoading->IsShow()) m_loadList.Update(FADEINFO::LoadTime);
+
+	// 読み込みの確認
+	CDebugproc::GetInstance()->Print("[LOAD] %d / %d 最後に読んだ物:%s\n",
+		m_loadList.GetNumEnd(), m_loadList.GetNumAll(), m_loadList.GetLastName().c_str());
+
+	// ロード画面に本当の進み具合を渡す
+	m_pLoading->Update(m_loadList.GetRate());
+
+	// ロード画面が全部消えたら次のシーンへ
+	if (m_pLoading->IsEnd()) ChangeScene();
+}
+//=========================================================
+// シーンを切り替えて、画面を開き始める
+//=========================================================
+void CFade::ChangeScene(void)
+{
+	// 画面は背景の色だけなので、読み込みで止まっても目立たない
+	CManager::GetInstance()->SetScene(std::move(m_pScene));
+
+	m_fade = FADE_IN;
+	m_nTime = 0;
+}
+//=========================================================
+// 今の画面をテクスチャに写し取る
+//=========================================================
+bool CFade::CopyBackBuffer(void)
+{
+	CRenderer* pRenderer = CManager::GetInstance()->GetRenderer();
+	if (pRenderer->GetBackBuffer() == nullptr || m_screen.pTexture.Get() == nullptr) return false;
+
+	// 描画先 ( バックバッファ ) の元のテクスチャを取り出して、丸ごとコピーする
+	ComPtr<ID3D11Resource> pBackBuffer;
+	pRenderer->GetBackBuffer()->GetResource(&pBackBuffer);
+	pRenderer->GetDeviceContext()->CopyResource(m_screen.pTexture.Get(), pBackBuffer.Get());
+
+	return true;
 }

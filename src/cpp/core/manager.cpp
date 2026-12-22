@@ -334,6 +334,9 @@ void CManager::Update(void)
 	if (m_pFade)
 		m_pFade->Update();
 
+	// ロード画面の間は、後ろに隠れているシーンを止める ( 見えないのに動いたり、キーに反応したりしないように )
+	if (m_pFade && m_pFade->IsLoading()) return;
+
 	// シーンの更新
 	if (m_pScene)
 	{

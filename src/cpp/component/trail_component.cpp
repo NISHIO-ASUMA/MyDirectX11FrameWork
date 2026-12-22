@@ -47,6 +47,7 @@ CTrailComponent::CTrailComponent(const Mesh::TrailParam& trail, const Mesh::Desc
 m_trail(trail),
 m_points(),
 m_pTarget(nullptr),
+m_pStopObject(nullptr),
 m_base(VECTOR3_NULL),
 m_tip(VECTOR3_NULL),
 m_nEmitTime(0),
@@ -72,6 +73,9 @@ void CTrailComponent::Update(void)
 {
 	// UV を流すなど共通の更新
 	CMeshComponent::Update();
+
+	// 持ち主がヒットストップ中なら一緒に止まる
+	if (m_isEmit && m_pStopObject && m_pStopObject->IsHitStop()) return;
 
 	if (m_isEmit)
 	{

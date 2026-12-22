@@ -22,6 +22,8 @@
 #include "component/mesh_cylinder_component.h"
 #include "component/mesh_field_component.h"
 #include "component/wave_ride_component.h"
+#include "component/dodge_component.h"
+#include "component/weapon_hit_component.h"
 #include "component/ground_follow_component.h"
 
 //*********************************************************
@@ -31,6 +33,9 @@
 #include "core/debugproc.h"
 #include "core/manager.h"
 #include "core/camera.h"
+#include "scene/fade.h"
+#include "scene/game.h"
+#include "scene/load_list.h"
 #include "camera/camera_follow_system.h"
 #include "physics/physics_world.h"
 #include "object/object_manager.h"
@@ -72,6 +77,7 @@ namespace TITLEINFO
 	constexpr const char* SpriteTex = "Effect/effect_sprite_test.png";	// 連番画像の確認用テクスチャ
 	constexpr const char* FieldTex = "Field/field_grid.png";			// 地面のテクスチャ
 	constexpr const char* PillarTex = "Effect/effect_pillar.png";		// 光の柱のテクスチャ
+	constexpr int DodgeMotion = 9;											// 回避のモーション番号 ( motionSamurai.txt )
 	constexpr int KatanaPart = 15;											// 刀のパーツ番号 ( motionSamurai.txt )
 	const D3DXVECTOR3 KatanaBase = D3DXVECTOR3(0.0f, 5.0f, 0.0f);			// 刃の根元 ( 刀のモデルから見た位置 )
 	const D3DXVECTOR3 KatanaTip = D3DXVECTOR3(0.0f, 34.0f, 1.0f);			// 刃の先
@@ -91,7 +97,8 @@ m_pSmoke(nullptr),
 m_pGPUSnow(nullptr),
 m_pField(nullptr),
 m_pFollowBox(nullptr),
-m_fFollowAngle(0.0f)
+m_fFollowAngle(0.0f),
+m_pEnemy(nullptr)
 {
 
 }
@@ -101,6 +108,27 @@ m_fFollowAngle(0.0f)
 CTitle::~CTitle()
 {
 
+}
+//=========================================================
+// 読み込みリストに書く
+//=========================================================
+void CTitle::SetupLoad(CLoadList& list)
+{
+	// モーション ( パーツのモデルとテクスチャも一緒に読まれる )
+	list.AddMotion("data/MOTION/motionSamurai.txt");
+
+	// モデル
+	list.AddModel(TITLEINFO::SnowModel);
+
+	// テクスチャ
+	list.AddTexture(TITLEINFO::FieldTex);
+	list.AddTexture(TITLEINFO::PillarTex);
+	list.AddTexture(TITLEINFO::GlowTex);
+	list.AddTexture(TITLEINFO::SpriteTex);
+	list.AddTexture("yoshida.jpg");
+
+	// エフェクトで使うテクスチャ ( 初めて出した時に止まらないように )
+	EffectFactory::SetupLoad(list);
 }
 //=========================================================
 // 初期化処理
@@ -116,12 +144,45 @@ HRESULT CTitle::Init(void)
 	// プレイヤー生成
 	m_pCharactor = CharactorFactory::PhysicsCharactor(D3DXVECTOR3(0.0f, 100.0f, 0.0f), VECTOR3_NULL, "data/MOTION/motionSamurai.txt");
 
+	// 回避のモーションはキャラクターごとに決める
+	CDodgeComponent* pDodge = nullptr;
+	if (m_pCharactor && m_pCharactor->TryGetComponent(pDodge)) pDodge->SetMotion(TITLEINFO::DodgeMotion);
+
+	// 刀の当たり判定 ( 当たったらヒットエフェクトを出す )
+	if (m_pCharactor)
+	{
+		CWeaponHitComponent::Desc weapon;
+		weapon.nPartIdx = TITLEINFO::KatanaPart;
+		weapon.base = TITLEINFO::KatanaBase;
+		weapon.tip = TITLEINFO::KatanaTip;
+		if (CWeaponHitComponent* pWeaponHit = m_pCharactor->AddComponent<CWeaponHitComponent>(weapon))
+		{
+			pWeaponHit->SetOnHit([](const CWeaponHitComponent::HIT& hit)
+			{
+				EffectFactory::CreateHitEffect(hit.pos, hit.dir, hit.pObject);
+			});
+		}
+	}
+
 	// キャラクターを後ろから追いかけるカメラ
 	CTransformComponent* pCharaTransform = nullptr;
 	CCamera* pCamera = CManager::GetInstance()->GetCamera();
 	if (pCamera && m_pCharactor && m_pCharactor->TryGetComponent(pCharaTransform))
 	{
 		pCamera->CreateSystem<CCameraFollowSystem>(pCharaTransform);
+	}
+
+	// ロックオン確認用の敵
+	m_pEnemy = CharactorFactory::SimpleCharactor(D3DXVECTOR3(0.0f, 0.0f, -350.0f), D3DXVECTOR3(0.0f, D3DX_PI, 0.0f), "data/MOTION/motionSamurai.txt");
+	if (m_pEnemy)
+	{
+		// すり抜けないように動かない当たり判定を付ける ( 半径20・高さ80 )
+		CRigidBodyComponent::Desc body;
+		body.shape = ColliderShape::Capsule(20.0f, 20.0f, D3DXVECTOR3(0.0f, 40.0f, 0.0f));
+		body.motion = CRigidBodyComponent::MOTION_STATIC;
+		body.group = PhysicsGroup::GROUP_ENEMY;
+		body.mask = PhysicsGroup::MASK_ENEMY;
+		m_pEnemy->AddComponent<CRigidBodyComponent>(body);
 	}
 
 	// ビルボードの確認
@@ -144,7 +205,11 @@ void CTitle::Uninit(void)
 {
 	// キャラクターが消えるので追いかけるカメラを外す
 	CCamera* pCamera = CManager::GetInstance()->GetCamera();
-	if (pCamera) pCamera->RemoveSystem<CCameraFollowSystem>();
+	if (pCamera)
+	{
+		pCamera->EndLockOn();
+		pCamera->RemoveSystem<CCameraFollowSystem>();
+	}
 }
 //=========================================================
 // 更新処理
@@ -192,6 +257,21 @@ void CTitle::Update(void)
 
 	// 剣の軌跡の確認
 	UpdateTrailSample();
+
+	// 回避の確認
+	CDodgeComponent* pDodge = nullptr;
+	if (m_pCharactor && m_pCharactor->TryGetComponent(pDodge))
+	{
+		CDebugproc::GetInstance()->Print("[DODGE] 左CTRL:回避 回避中:%d 無敵:%d\n", pDodge->IsDodge(), pDodge->IsInvincible());
+	}
+
+	// 画面切り替えの確認 ( F8 : ゲームへ進む )
+	CDebugproc::GetInstance()->Print("[FADE] F8:ゲームへ\n");
+	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
+	if (pKeyboard && pKeyboard->GetTrigger(DIK_F8))
+	{
+		CManager::GetInstance()->GetFade()->SetFade(std::make_unique<CGame>());
+	}
 
 	// たたきつけの確認
 	UpdateSlamSample();
@@ -310,18 +390,20 @@ void CTitle::CreateAnimSample(void)
 //=========================================================
 void CTitle::CreateMeshSample(void)
 {
-	// 起伏のある地面 ( 100 x 100 マス・1マス5 / 波がなめらかに見えるよう細かくする )
+	// 平らな地面 ( 160 x 160 マス・1マス12.5 = 2000 x 2000 )
 	MeshFactory::FieldDesc field;
-	field.field.nDivX = 100;
-	field.field.nDivZ = 100;
-	field.field.blockSize = D3DXVECTOR2(5.0f, 5.0f);
+	field.field.nDivX = 160;
+	field.field.nDivZ = 160;
+	field.field.blockSize = D3DXVECTOR2(12.5f, 12.5f);
 	field.mesh.texName = TITLEINFO::FieldTex;
-	field.mesh.texRepeat = D3DXVECTOR2(10.0f, 10.0f);
-	field.noise.fAmplitude = 15.0f;
+	field.mesh.texRepeat = D3DXVECTOR2(40.0f, 40.0f);
+
+	// 起伏
+	field.noise.fAmplitude = 0.0f;
 	field.noise.fScale = 0.01f;
 	field.noise.nSeed = 1;
-	field.hills.push_back({ D3DXVECTOR2(120.0f, -120.0f), 120.0f, 60.0f });		// 丘
-	field.hills.push_back({ D3DXVECTOR2(-120.0f, -100.0f), 80.0f, -30.0f });	// くぼみ
+	//field.hills.push_back({ D3DXVECTOR2(120.0f, -120.0f), 120.0f, 60.0f });		// 丘
+	//field.hills.push_back({ D3DXVECTOR2(-120.0f, -100.0f), 80.0f, -30.0f });	// くぼみ
 	m_pField = MeshFactory::CreateField(VECTOR3_NULL, field);
 
 	// 地面の高さを取る ( 無ければ 0 )
@@ -336,11 +418,11 @@ void CTitle::CreateMeshSample(void)
 
 	// 背景の壁
 	MeshFactory::CylinderDesc wall;
-	wall.cylinder.fRadius = 350.0f;
+	wall.cylinder.fRadius = 1450.0f;
 	wall.cylinder.fHeight = 250.0f;
-	wall.cylinder.nDivRound = 32;
+	wall.cylinder.nDivRound = 64;
 	wall.mesh.texName = TITLEINFO::FieldTex;
-	wall.mesh.texRepeat = D3DXVECTOR2(32.0f, 4.0f);
+	wall.mesh.texRepeat = D3DXVECTOR2(132.0f, 4.0f);
 	wall.mesh.face = Mesh::FACE_INSIDE;
 	wall.mesh.col = D3DXCOLOR(0.6f, 0.7f, 1.0f, 1.0f);
 	MeshFactory::CreateCylinder(D3DXVECTOR3(0.0f, -50.0f, 0.0f), wall);
@@ -444,19 +526,41 @@ void CTitle::UpdateWaveSample(void)
 	}
 }
 //=========================================================
-// カメラの確認 ( F6 : 自由カメラの切り替え )
+// カメラの確認 ( F6 : 自由カメラの切り替え / F7 : 揺れ / Q : ロックオン )
 //=========================================================
 void CTitle::UpdateCameraSample(void)
 {
 	CCamera* pCamera = CManager::GetInstance()->GetCamera();
 	if (pCamera == nullptr) return;
 
-	CDebugproc::GetInstance()->Print("[CAMERA] 自由カメラ:%d システム:%d F6:切り替え\n", pCamera->IsFreeMode(), pCamera->GetNumSystem());
+	CDebugproc::GetInstance()->Print("[CAMERA] 自由カメラ:%d ロックオン:%d システム:%d F6:切り替え F7:揺れ Q:ロックオン\n",
+		pCamera->IsFreeMode(), pCamera->IsLockOn(), pCamera->GetNumSystem());
 
 	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
 	if (pKeyboard && pKeyboard->GetTrigger(DIK_F6))
 	{
 		pCamera->SetFreeMode(!pCamera->IsFreeMode());
+	}
+
+	// 揺れだけ
+	if (pKeyboard && pKeyboard->GetTrigger(DIK_F7))
+	{
+		EffectFactory::CreateCameraShake(6.0f, 30);
+	}
+
+	// ロックオンの切り替え
+	if (pKeyboard && pKeyboard->GetTrigger(DIK_Q))
+	{
+		CTransformComponent* pPlayer = nullptr;
+		CTransformComponent* pEnemy = nullptr;
+		if (pCamera->IsLockOn())
+		{
+			pCamera->EndLockOn();
+		}
+		else if (m_pCharactor && m_pEnemy && m_pCharactor->TryGetComponent(pPlayer) && m_pEnemy->TryGetComponent(pEnemy))
+		{
+			pCamera->StartLockOn(pPlayer, pEnemy);
+		}
 	}
 }
 //=========================================================
@@ -506,6 +610,10 @@ void CTitle::UpdateTrailSample(void)
 
 	pPlayer->PlayAction(nMotion);
 	EffectFactory::StartSwordTrail(m_pCharactor, TITLEINFO::KatanaPart, TITLEINFO::KatanaBase, TITLEINFO::KatanaTip, pMotion->GetTotalFrame());
+
+	// 当たり判定 ( コンボは同じ相手に何度も当たる )
+	CWeaponHitComponent* pWeaponHit = nullptr;
+	if (m_pCharactor->TryGetComponent(pWeaponHit)) pWeaponHit->Start(pMotion->GetTotalFrame(), nMotion == 7 ? 12 : 0);
 }
 //=========================================================
 // 地面に沿わせる確認 ( 箱が丘の周りを回る / U : 地形に沿う衝撃波 / Y : 平らな衝撃波 )
@@ -550,14 +658,6 @@ void CTitle::CreateBillboardSample(void)
 {
 	// テクスチャ付き : どこから見てもこちらを向く
 	Object3DFactory::CreateBillboard(D3DXVECTOR3(-120.0f, 300.0f, 0.0f), D3DXVECTOR2(60.0f, 60.0f), COLOR_WHITE, "yoshida.jpg", true);
-
-	// 加算の光 : 少し上に置いて、重なると明るくなる
-	if (CGameObject* pGlow = Object3DFactory::CreateBillboard(D3DXVECTOR3(0.0f, 140.0f, 100.0f), D3DXVECTOR2(80.0f, 80.0f), D3DXCOLOR(1.0f, 0.5f, 0.1f, 1.0f)))
-	{
-		CBillboardComponent* pBillboard = pGlow->GetComponent<CBillboardComponent>();
-		pBillboard->SetBlend(CRenderer::BLEND_ADD);
-		pBillboard->SetRotation(D3DX_PI * 0.25f);
-	}
 }
 //=========================================================
 // エフェクトの確認 ( 1 : ポリゴン / 2 : 連番画像 / 3 : モデル )

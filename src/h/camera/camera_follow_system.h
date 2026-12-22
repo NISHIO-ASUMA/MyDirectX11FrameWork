@@ -57,6 +57,7 @@ public:
 	void SetTarget(CTransformComponent* pTarget);			// 追いかける相手の設定
 	void SetDesc(const Desc& desc) { m_desc = desc; }		// 設定の変更
 	void SnapBehind(void) { m_isSnap = true; }				// 次の更新ですぐ後ろへ回る
+	void ReturnDistance(float fDistance) { m_fReturnDistance = fDistance; m_fLastDistance = 0.0f; }	// 距離をなめらかに戻す ( ロックオンの後など )
 
 	CTransformComponent* GetTarget(void) const { return m_pTarget; }	// 追いかける相手の取得
 	const Desc& GetDesc(void) const { return m_desc; }				// 設定の取得
@@ -69,6 +70,8 @@ private:
 	CTransformComponent* m_pTarget;		// 追いかける相手
 	D3DXVECTOR3 m_lastTargetPos;		// 前のフレームの相手の位置
 	D3DXVECTOR3 m_lastRot;				// 前のフレームに自分が決めた角度
+	float m_fReturnDistance;			// 戻す距離 ( 0 で戻さない )
+	float m_fLastDistance;				// 戻している間の前のフレームの距離
 	int m_nWait;						// 回らない残りの時間
 	bool m_isFirst;						// 始めの更新か
 	bool m_isSnap;						// すぐ後ろへ回るか

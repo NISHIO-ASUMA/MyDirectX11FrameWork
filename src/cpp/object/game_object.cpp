@@ -15,7 +15,9 @@
 //=========================================================
 CGameObject::CGameObject(PRIORITY priority) : m_priority(priority),
 m_isDeath(false),
-m_isActive(true)
+m_isActive(true),
+m_nHitStop(0),
+m_isHitStop(false)
 {
 
 }
@@ -56,6 +58,14 @@ void CGameObject::PreUpdateComponent(void)
 	// Ž€–SE’âŽ~’†‚ÍXV‚µ‚È‚¢
 	if (m_isDeath || !m_isActive) return;
 
+	// ƒqƒbƒgƒXƒgƒbƒv ( Ž~‚Ü‚é‚©‚Í‚±‚±‚Å1‰ñ‚¾‚¯Œˆ‚ß‚é )
+	m_isHitStop = m_nHitStop > 0;
+	if (m_isHitStop)
+	{
+		m_nHitStop--;
+		return;
+	}
+
 	for (size_t nCnt = 0; nCnt < m_vecComponents.size(); nCnt++)
 	{
 		if (m_vecComponents[nCnt])
@@ -70,7 +80,7 @@ void CGameObject::PreUpdateComponent(void)
 void CGameObject::UpdateComponent(void)
 {
 	// Ž€–SE’âŽ~’†‚ÍXV‚µ‚È‚¢
-	if (m_isDeath || !m_isActive) return;
+	if (m_isDeath || !m_isActive || m_isHitStop) return;
 
 	for (size_t nCnt = 0; nCnt < m_vecComponents.size(); nCnt++)
 	{
@@ -86,7 +96,7 @@ void CGameObject::UpdateComponent(void)
 void CGameObject::PostUpdateComponent(void)
 {
 	// Ž€–SE’âŽ~’†‚ÍXV‚µ‚È‚¢
-	if (m_isDeath || !m_isActive) return;
+	if (m_isDeath || !m_isActive || m_isHitStop) return;
 
 	for (size_t nCnt = 0; nCnt < m_vecComponents.size(); nCnt++)
 	{

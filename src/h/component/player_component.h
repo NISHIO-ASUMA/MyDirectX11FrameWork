@@ -20,6 +20,8 @@
 //*********************************************************
 class CCharacterComponent;
 class CMotionComponent;
+class CDodgeComponent;
+class CTransformComponent;
 
 //*********************************************************
 // プレイヤーコンポーネントクラスを定義
@@ -53,7 +55,7 @@ public:
 	/// <param name="nBlendFrame">切り替えにかけるフレーム数</param>
 	void PlayAction(int nMotion, int nBlendFrame = 5);
 
-	bool IsAction(void) const { return m_isAction; }	// 攻撃などのモーション中か
+	bool IsAction(void) const;	// 攻撃などのモーション中か ( 回避中も含む )
 
 private:
 
@@ -63,12 +65,16 @@ private:
 	struct Config
 	{
 		static constexpr int BLEND_FRAME = 10;	// モーションを切り替える時のブレンド
+		static constexpr float LOCKON_MIN = 30.0f;	// 敵がこれより近い時はカメラの前を使う
 	};
 
-	D3DXVECTOR3 GetInputDir(void) const;	// カメラから見た入力の向き
+	D3DXVECTOR3 GetInputDir(const CTransformComponent* pEnemy) const;	// 入力の向き ( ロックオン中は敵の方が前 )
+	CTransformComponent* GetLockOnEnemy(void) const;					// 自分がロックオンしている敵
 	void UpdateMotion(void);				// モーションの切り替え
 
 	CCharacterComponent* m_pCharacter;	// 動かすキャラクター
+	CTransformComponent* m_pTransform;	// 空間情報
+	CDodgeComponent* m_pDodge;			// 回避 ( 無くても動く )
 	CMotionComponent* m_pMotion;		// モーション ( 無くても動く )
 	int m_nActionMotion;				// 再生中の攻撃などのモーション番号
 	bool m_isAction;					// 攻撃などのモーション中か

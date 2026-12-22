@@ -49,7 +49,7 @@ public:
 	void AddNoise(const Mesh::NoiseParam& noise);										// ノイズの起伏を足す
 	void Flatten(const D3DXVECTOR2& center, float fRadius, float fHeight);				// 円の中を同じ高さにする
 	bool RebuildCollider(void);															// 当たり判定へ反映
-	ColliderShape CreateColliderShape(void) override;									// 当たり判定の形 ( 波は入れない )
+	ColliderShape CreateColliderShape(void) override;									// 当たり判定の形 ( 平らなら箱1個・起伏があれば三角形。波は入れない )
 
 	// 波 ( 見た目だけ動かす。当たり判定は元の起伏のまま )
 	void AddWave(const D3DXVECTOR3& pos, const Mesh::WaveParam& wave);				// 波を起こす ( 位置はワールド )
@@ -92,6 +92,7 @@ public:
 protected:
 
 	void BuildMesh(std::vector<VERTEX_3D>& outVtx, std::vector<UINT>& outIdx) override;
+	void SetShaderLit(CRenderer* pRenderer) override;	// 波がある時は波用のシェーダーを使う
 
 private:
 
@@ -116,9 +117,31 @@ private:
 		int nTime;				// 起きてからのフレーム数
 	};
 
+	//*************************
+	// 波の定数バッファ ( field_wave3d.hlsl と合わせる )
+	//*************************
+	struct WaveData
+	{
+		D3DXVECTOR2 center;		// 中心
+		float fFront;			// 先頭までの距離
+		float fRange;			// 波全体の長さ
+		float fWaveLength;		// 波1つの長さ
+		float fHeight;			// 今の高さ
+		float fPadding[2];		// 16バイトに合わせる
+	};
+	struct WaveBuffer
+	{
+		int nNumWave;					// 波の数
+		float fPadding;					// 16バイトに合わせる
+		D3DXVECTOR2 blockSize;			// 1マスの大きさ
+		WaveData waves[Mesh::MAX_WAVE];	// 波
+	};
+	static_assert(sizeof(WaveBuffer) % 16 == 0, "定数バッファのサイズは16の倍数にする");
+
 	bool FindCell(const D3DXVECTOR3& pos, Cell& outCell, D3DXVECTOR3& outLocal) const;	// ワールドの位置からマスを探す
 	bool CalcHeightAt(const D3DXVECTOR3& pos, bool isWave, float& outHeight) const;		// その場所の高さ ( 波を入れるか )
-	void UpdateWaveHeight(void);															// 頂点ごとの波の高さを計算
+	static float CalcWaveTime(const Wave& wave);											// 時間での弱まり方
+	float CalcWaveHeight(int nX, int nZ) const;												// 頂点の波の高さ ( 全部の波を足す )
 	static float CalcWave(const Wave& wave, float fDist);									// 中心からの距離の波の高さ
 	D3DXVECTOR3 GetVertexPos(int nX, int nZ, bool isWave = true) const;					// 頂点の位置 ( ローカル )
 	D3DXVECTOR2 GetVertexXZ(int nX, int nZ) const;										// 頂点の XZ ( ローカル )
@@ -129,7 +152,6 @@ private:
 
 	Mesh::FieldParam m_field;			// 地面の形
 	std::vector<float> m_heights;		// 頂点ごとの高さ
-	std::vector<float> m_waveHeights;	// 頂点ごとの波の高さ
 	std::vector<Wave> m_waves;			// 起きている波
-	bool m_isWaveDirty;					// 波の高さを消し終わっていないか
+	ComPtr<ID3D11Buffer> m_pWaveBuffer;	// 波の定数バッファ
 };

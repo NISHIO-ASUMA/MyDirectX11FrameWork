@@ -47,6 +47,7 @@ public:
 	void Start(int nFrame = 0);		// 記録を始める ( フレーム数。0 で Stop までずっと )
 	void Stop(void);				// 記録をやめる ( 残っている所はだんだん消える )
 	void Clear(void);				// 全部消す
+	void SetStopObject(const CGameObject* pObject) { m_pStopObject = pObject; }	// これがヒットストップ中は一緒に止まる
 	void SetDeathOnEnd(bool isDeath) { m_isDeathOnEnd = isDeath; }	// 消え終わったら持ち主を消すか
 
 	bool IsEmit(void) const { return m_isEmit; }							// 記録中か
@@ -73,6 +74,7 @@ private:
 	Mesh::TrailParam m_trail;				// 軌跡の形
 	std::vector<Point> m_points;			// 記録した位置 ( 0 が一番新しい )
 	CTransformComponent* m_pTarget;			// 追いかける相手
+	const CGameObject* m_pStopObject;		// 一緒に止まる相手
 	D3DXVECTOR3 m_base;						// 根元 ( 相手から見た位置 )
 	D3DXVECTOR3 m_tip;						// 先 ( 相手から見た位置 )
 	int m_nEmitTime;						// 残りの記録時間 ( 0 でずっと )

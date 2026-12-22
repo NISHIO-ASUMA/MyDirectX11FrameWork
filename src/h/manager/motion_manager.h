@@ -49,6 +49,13 @@ public:
 	int Register(const char* pFileName);
 
 	/// <summary>
+	/// モーションファイルが使うパーツのモデルのパスを調べる ( モデルは読み込まない )
+	/// </summary>
+	/// <param name="pFileName">ファイル名</param>
+	/// <returns>モデルのパス ( 読めなければ空 )</returns>
+	std::vector<std::string> GetModelPath(const char* pFileName) const;
+
+	/// <summary>
 	/// 指定番号のモーションファイルを取得する
 	/// </summary>
 	/// <param name="nIdx">登録番号</param>

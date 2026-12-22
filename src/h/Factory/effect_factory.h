@@ -23,6 +23,7 @@
 #include "component/blur_component.h"
 #include "component/mesh_config.h"
 #include "component/shockwave_component.h"
+#include "camera/camera_shake_system.h"
 
 //*********************************************************
 // 前方宣言
@@ -31,6 +32,7 @@ class CTransformComponent;
 class CCharacterGlowComponent;
 class CAfterImageComponent;
 class CTrailComponent;
+class CLoadList;
 
 //*********************************************************
 // ファクトリー空間定義
@@ -65,6 +67,26 @@ namespace EffectFactory
 	};
 
 	//*************************
+	// ヒットエフェクトの設定 ( 斬った線 + 火花 + 相手の光 + 揺れ )
+	//*************************
+	struct HitDesc
+	{
+		D3DXCOLOR col = D3DXCOLOR(1.0f, 0.6f, 0.2f, 1.0f);		// 線と火花の色
+		float fLineLength = 700.0f;								// 斬った線の長さ ( 画面のピクセル数 )
+		float fLineWidth = 50.0f;								// 斬った線の太さ
+		float fFlareSize = 200.0f;								// 中心の光の大きさ
+		int nLife = 12;											// 線と光の出ている時間
+		int nSpark = 60;										// 刃の向きへ飛ぶ火花の数 ( 0 で無し )
+		float fSparkSpeed = 7.0f;								// 火花の速さ
+		float fSparkSpread = 0.7f;								// 火花の広がり ( ラジアン )
+		int nScatter = 50;										// まわりへ散る軽い火花の数 ( 0 で無し )
+		float fScatterSpeed = 3.0f;								// 軽い火花の速さ
+		int nGlowFrame = 6;										// 相手が光る時間 ( 0 で無し )
+		D3DXCOLOR glowCol = D3DXCOLOR(1.0f, 0.8f, 0.6f, 1.0f);	// 相手の光の色
+		float fShake = 0.8f;									// カメラの揺れ ( 0 で無し )
+	};
+
+	//*************************
 	// たたきつけの設定 ( 波 + 衝撃波 + ブラー + 土ぼこり )
 	//*************************
 	struct SlamDesc
@@ -78,6 +100,8 @@ namespace EffectFactory
 		int nDust = 150;										// 土ぼこりの数 ( 0 で無し )
 		D3DXCOLOR dustCol = D3DXCOLOR(0.8f, 0.7f, 0.55f, 1.0f);	// 土ぼこりの色
 		float fDustSpeed = 4.0f;								// 土ぼこりの速さ
+		bool isShake = true;									// カメラを揺らすか
+		CCameraShakeSystem::Desc shake;							// 揺れの設定 ( 元の位置はたたきつけた位置 )
 	};
 
 	//*************************
@@ -375,6 +399,39 @@ namespace EffectFactory
 		int nFrame, const TrailDesc& desc);
 
 	/// <summary>
+	/// 攻撃が当たった時のエフェクトを出す
+	/// </summary>
+	/// <param name="pos">当たった位置</param>
+	/// <param name="dir">刃の動いた向き ( 線の傾きと火花の向きになる )</param>
+	/// <param name="pTarget">当たった相手 ( 光らせる。nullptr で光らせない )</param>
+	/// <param name="fPower">強さの倍率</param>
+	void CreateHitEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& dir, CGameObject* pTarget = nullptr, float fPower = 1.0f);
+
+	/// <summary>
+	/// 攻撃が当たった時のエフェクトを出す
+	/// </summary>
+	/// <param name="pos">当たった位置</param>
+	/// <param name="dir">刃の動いた向き</param>
+	/// <param name="pTarget">当たった相手</param>
+	/// <param name="desc">ヒットエフェクトの設定</param>
+	void CreateHitEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& dir, CGameObject* pTarget, const HitDesc& desc);
+
+	/// <summary>
+	/// カメラを揺らす
+	/// </summary>
+	/// <param name="fPower">揺れの大きさ</param>
+	/// <param name="nLife">揺れる時間 ( フレーム数 )</param>
+	/// <returns>揺らせなければ false ( 自由カメラ中など )</returns>
+	bool CreateCameraShake(float fPower = 6.0f, int nLife = 30);
+
+	/// <summary>
+	/// カメラを揺らす
+	/// </summary>
+	/// <param name="desc">揺れの設定</param>
+	/// <returns>揺らせなければ false ( 自由カメラ中など )</returns>
+	bool CreateCameraShake(const CCameraShakeSystem::Desc& desc);
+
+	/// <summary>
 	/// 地面へのたたきつけ ( 波 + 衝撃波 + ブラー + 土ぼこりをまとめて出す )
 	/// </summary>
 	/// <param name="pos">たたきつけた位置 ( 高さは地面に合わせる )</param>
@@ -387,4 +444,10 @@ namespace EffectFactory
 	/// <param name="pos">たたきつけた位置 ( 高さは地面に合わせる )</param>
 	/// <param name="desc">たたきつけの設定</param>
 	void CreateGroundSlam(const D3DXVECTOR3& pos, const SlamDesc& desc);
+
+	/// <summary>
+	/// エフェクトで使うテクスチャを読み込みリストに書く ( エフェクトを使うシーンの SetupLoad から呼ぶ )
+	/// </summary>
+	/// <param name="list">読み込みリスト</param>
+	void SetupLoad(CLoadList& list);
 };

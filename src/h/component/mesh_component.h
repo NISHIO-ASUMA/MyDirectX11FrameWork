@@ -80,11 +80,12 @@ protected:
 	/// </summary>
 	static void CalcNormal(std::vector<VERTEX_3D>& vtx, const std::vector<UINT>& idx);
 
+	virtual void SetShaderLit(CRenderer* pRenderer);	// ライトありのシェーダーを準備
+
 private:
 
 	HRESULT Rebuild(void);		// 形を作り直してバッファへ入れる
 	void ApplyDesc(void);		// 見える面・UV の繰り返し・色を頂点へ反映
-	void SetShaderLit(CRenderer* pRenderer);	// ライトありのシェーダーを準備
 	void SetShaderGlow(CRenderer* pRenderer);	// 光るシェーダーを準備
 
 	//*************************

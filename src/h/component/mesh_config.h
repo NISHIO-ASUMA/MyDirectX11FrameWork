@@ -35,6 +35,8 @@ namespace Mesh
 	//*************************
 	constexpr UINT WORLD_SLOT = 1;	// ワールド行列
 	constexpr UINT EFFECT_SLOT = 8;	// 光るメッシュの値
+	constexpr UINT WAVE_SLOT = 9;	// 地面の波の値
+	constexpr int MAX_WAVE = 16;	// 地面の波の最大数 ( field_wave3d.hlsl と合わせる )
 
 	//*************************
 	// 見える面

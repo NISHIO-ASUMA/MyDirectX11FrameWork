@@ -148,7 +148,9 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="src\cpp\camera\camera_follow_system.cpp" />
+    <ClCompile Include="src\cpp\camera\camera_lockon_system.cpp" />
     <ClCompile Include="src\cpp\camera\camera_mouse_system.cpp" />
+    <ClCompile Include="src\cpp\camera\camera_shake_system.cpp" />
     <ClCompile Include="src\cpp\camera\camera_system_base.cpp" />
     <ClCompile Include="src\cpp\component\afterimage_component.cpp" />
     <ClCompile Include="src\cpp\component\billboard_anim_component.cpp" />
@@ -159,6 +161,7 @@
     <ClCompile Include="src\cpp\component\collision_mouse_2d_component.cpp" />
     <ClCompile Include="src\cpp\component\collision_test_component.cpp" />
     <ClCompile Include="src\cpp\component\component.cpp" />
+    <ClCompile Include="src\cpp\component\dodge_component.cpp" />
     <ClCompile Include="src\cpp\component\gpu_particle_emitter_component.cpp" />
     <ClCompile Include="src\cpp\component\ground_follow_component.cpp" />
     <ClCompile Include="src\cpp\component\life_component.cpp" />
@@ -181,6 +184,7 @@
     <ClCompile Include="src\cpp\component\ui_anim_component.cpp" />
     <ClCompile Include="src\cpp\component\velocity_component.cpp" />
     <ClCompile Include="src\cpp\component\wave_ride_component.cpp" />
+    <ClCompile Include="src\cpp\component\weapon_hit_component.cpp" />
     <ClCompile Include="src\cpp\core\appmain.cpp" />
     <ClCompile Include="src\cpp\core\blur_renderer.cpp" />
     <ClCompile Include="src\cpp\core\camera.cpp" />
@@ -221,6 +225,9 @@
     <ClCompile Include="src\cpp\physics\physics_report.cpp" />
     <ClCompile Include="src\cpp\physics\physics_world.cpp" />
     <ClCompile Include="src\cpp\scene\fade.cpp" />
+    <ClCompile Include="src\cpp\scene\game.cpp" />
+    <ClCompile Include="src\cpp\scene\loading_screen.cpp" />
+    <ClCompile Include="src\cpp\scene\load_list.cpp" />
     <ClCompile Include="src\cpp\scene\scene.cpp" />
     <ClCompile Include="src\cpp\scene\title.cpp" />
     <ClCompile Include="src\cpp\utility\profiler.cpp" />
@@ -228,7 +235,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\h\camera\camera_follow_system.h" />
+    <ClInclude Include="src\h\camera\camera_lockon_system.h" />
     <ClInclude Include="src\h\camera\camera_mouse_system.h" />
+    <ClInclude Include="src\h\camera\camera_shake_system.h" />
     <ClInclude Include="src\h\camera\camera_system_base.h" />
     <ClInclude Include="src\h\component\afterimage_component.h" />
     <ClInclude Include="src\h\component\billboard_anim_component.h" />
@@ -239,6 +248,7 @@
     <ClInclude Include="src\h\component\collision_mouse_2d_component.h" />
     <ClInclude Include="src\h\component\collision_test_component.h" />
     <ClInclude Include="src\h\component\component.h" />
+    <ClInclude Include="src\h\component\dodge_component.h" />
     <ClInclude Include="src\h\component\gpu_particle_emitter_component.h" />
     <ClInclude Include="src\h\component\ground_follow_component.h" />
     <ClInclude Include="src\h\component\life_component.h" />
@@ -263,6 +273,7 @@
     <ClInclude Include="src\h\component\ui_anim_component.h" />
     <ClInclude Include="src\h\component\velocity_component.h" />
     <ClInclude Include="src\h\component\wave_ride_component.h" />
+    <ClInclude Include="src\h\component\weapon_hit_component.h" />
     <ClInclude Include="src\h\core\appmain.h" />
     <ClInclude Include="src\h\core\blur_renderer.h" />
     <ClInclude Include="src\h\core\camera.h" />
@@ -299,6 +310,9 @@
     <ClInclude Include="src\h\physics\physics_report.h" />
     <ClInclude Include="src\h\physics\physics_world.h" />
     <ClInclude Include="src\h\scene\fade.h" />
+    <ClInclude Include="src\h\scene\game.h" />
+    <ClInclude Include="src\h\scene\loading_screen.h" />
+    <ClInclude Include="src\h\scene\load_list.h" />
     <ClInclude Include="src\h\scene\scene.h" />
     <ClInclude Include="src\h\scene\title.h" />
     <ClInclude Include="src\h\utility\jolt_converter.h" />
@@ -346,6 +360,14 @@
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
+    <FxCompile Include="data\SHADER\field_wave3d.hlsl">
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
     <FxCompile Include="data\SHADER\ghost3d.hlsl">
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
@@ -361,6 +383,14 @@
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+    </FxCompile>
+    <FxCompile Include="data\SHADER\loading.hlsl">
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
     <FxCompile Include="data\SHADER\mesh_effect3d.hlsl">
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
@@ -395,6 +425,14 @@
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
     <FxCompile Include="data\SHADER\screen.hlsl">
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="data\SHADER\slash_transition.hlsl">
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>

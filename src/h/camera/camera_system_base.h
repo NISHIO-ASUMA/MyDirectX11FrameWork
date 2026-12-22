@@ -41,6 +41,7 @@ public:
 
 	virtual bool IsEnd(void) const { return false; }		// 終わったか ( true で CCamera が外す )
 	virtual bool IsFreeUpdate(void) const { return false; }	// 自由カメラの時も動くか ( マウス操作など )
+	virtual D3DXVECTOR3 GetOffset(void) const { return VECTOR3_NULL; }	// 見た目だけのずれ ( 揺れなど )
 
 	void SetEnable(bool isEnable) { m_isEnable = isEnable; }	// 動かすか
 	void RequestRemove(void) { m_isRemove = true; }			// 外してもらう

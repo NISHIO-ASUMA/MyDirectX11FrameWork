@@ -234,6 +234,27 @@
     <ClCompile Include="src\cpp\camera\camera_follow_system.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="src\cpp\camera\camera_shake_system.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="src\cpp\scene\game.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="src\cpp\camera\camera_lockon_system.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="src\cpp\component\dodge_component.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="src\cpp\component\weapon_hit_component.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="src\cpp\scene\loading_screen.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="src\cpp\scene\load_list.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\h\core\appmain.h">
@@ -467,6 +488,27 @@
     <ClInclude Include="src\h\camera\camera_follow_system.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="src\h\camera\camera_shake_system.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="src\h\scene\game.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="src\h\camera\camera_lockon_system.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="src\h\component\dodge_component.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="src\h\component\weapon_hit_component.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="src\h\scene\loading_screen.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="src\h\scene\load_list.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="data\SHADER\basic3d.hlsl" />
@@ -481,6 +523,9 @@
     <FxCompile Include="data\SHADER\blur.hlsl" />
     <FxCompile Include="data\SHADER\ghost3d.hlsl" />
     <FxCompile Include="data\SHADER\mesh_effect3d.hlsl" />
+    <FxCompile Include="data\SHADER\field_wave3d.hlsl" />
+    <FxCompile Include="data\SHADER\slash_transition.hlsl" />
+    <FxCompile Include="data\SHADER\loading.hlsl" />
   </ItemGroup>
   <ItemGroup>
     <None Include="data\SHADER\common.hlsli" />

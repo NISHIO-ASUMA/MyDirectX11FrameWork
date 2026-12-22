@@ -30,6 +30,7 @@ public:
 	CTitle();
 	~CTitle() override;
 
+	void SetupLoad(CLoadList& list) override;
 	HRESULT Init(void) override;
 	void Uninit(void) override;
 	void Update(void) override;
@@ -66,4 +67,5 @@ private:
 	CGameObject* m_pField;		// 起伏確認用の地面
 	CGameObject* m_pFollowBox;	// 地面に沿って動く箱
 	float m_fFollowAngle;		// 箱が回る角度
+	CGameObject* m_pEnemy;		// ロックオン確認用の敵
 };

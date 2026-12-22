@@ -28,6 +28,9 @@
 #include "Factory/mesh_factory.h"
 #include "component/trail_component.h"
 #include "component/motion_component.h"
+#include "core/manager.h"
+#include "core/camera.h"
+#include "scene/load_list.h"
 
 //*********************************************************
 // このファイル内だけで使う処理
@@ -622,6 +625,7 @@ CTrailComponent* EffectFactory::StartSwordTrail(CGameObject* pTarget, int nPartI
 
 	// 追いかけて記録を始める
 	pTrail->SetTarget(pFollowTransform, base, tip);
+	pTrail->SetStopObject(pTarget);
 	pTrail->SetDeathOnEnd(desc.isDeathOnEnd);
 	pTrail->Start(nFrame);
 
@@ -659,6 +663,11 @@ void EffectFactory::CreateGroundSlam(const D3DXVECTOR3& pos, float fPower)
 	// 土ぼこり
 	desc.nDust = static_cast<int>(150 * fPower);
 
+	// カメラの揺れ
+	desc.shake.fPower = 10.0f * fPower;
+	desc.shake.nLife = 40;
+	desc.shake.fRange = 1000.0f;
+
 	CreateGroundSlam(pos, desc);
 }
 //=========================================================
@@ -692,4 +701,147 @@ void EffectFactory::CreateGroundSlam(const D3DXVECTOR3& pos, const SlamDesc& des
 	{
 		CreateParticleBurst(groundPos + D3DXVECTOR3(0.0f, 5.0f, 0.0f), desc.nDust, desc.dustCol, desc.fDustSpeed);
 	}
+
+	// カメラを揺らす
+	if (desc.isShake)
+	{
+		CCameraShakeSystem::Desc shake = desc.shake;
+		shake.pos = groundPos;
+		CreateCameraShake(shake);
+	}
+}
+//=========================================================
+// カメラを揺らす
+//=========================================================
+bool EffectFactory::CreateCameraShake(float fPower, int nLife)
+{
+	CCameraShakeSystem::Desc desc;
+	desc.fPower = fPower;
+	desc.nLife = nLife;
+
+	return CreateCameraShake(desc);
+}
+//=========================================================
+// カメラを揺らす
+//=========================================================
+bool EffectFactory::CreateCameraShake(const CCameraShakeSystem::Desc& desc)
+{
+	CCamera* pCamera = CManager::GetInstance()->GetCamera();
+
+	// 自由カメラ中は揺らさない
+	if (pCamera == nullptr || pCamera->IsFreeMode()) return false;
+
+	return pCamera->CreateSystem<CCameraShakeSystem>(desc) != nullptr;
+}
+//=========================================================
+// 攻撃が当たった時のエフェクトを出す
+//=========================================================
+void EffectFactory::CreateHitEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& dir, CGameObject* pTarget, float fPower)
+{
+	HitDesc desc;
+	desc.fLineLength *= fPower;
+	desc.fLineWidth *= fPower;
+	desc.fFlareSize *= fPower;
+	desc.nSpark = static_cast<int>(desc.nSpark * fPower);
+	desc.nScatter = static_cast<int>(desc.nScatter * fPower);
+	desc.fShake *= fPower;
+
+	CreateHitEffect(pos, dir, pTarget, desc);
+}
+//=========================================================
+// 攻撃が当たった時のエフェクトを出す
+//=========================================================
+void EffectFactory::CreateHitEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& dir, CGameObject* pTarget, const HitDesc& desc)
+{
+	// 刃の動いた向きを画面の上の角度にする
+	float fAngle = 0.0f;
+	if (CCamera* pCamera = CManager::GetInstance()->GetCamera())
+	{
+		D3DXVECTOR3 front = pCamera->GetPosR() - pCamera->GetPosV();
+		const D3DXVECTOR3 worldUp(0.0f, 1.0f, 0.0f);
+		D3DXVECTOR3 right, up;
+		D3DXVec3Normalize(&front, &front);
+		D3DXVec3Cross(&right, &worldUp, &front);
+		D3DXVec3Normalize(&right, &right);
+		D3DXVec3Cross(&up, &front, &right);
+		fAngle = atan2f(D3DXVec3Dot(&dir, &up), D3DXVec3Dot(&dir, &right));
+	}
+
+	// 斬った線と中心の光
+	FlashDesc flash;
+	flash.col = desc.col;
+	flash.nLife = desc.nLife;
+	flash.fLineLength = desc.fLineLength;
+	flash.fLineWidth = desc.fLineWidth;
+	flash.fFlareSize = desc.fFlareSize;
+	flash.fAngle = fAngle;
+	flash.isVertical = false;
+	CreateWarningFlash(pos, flash);
+
+	// 刃の動いた方へ飛ぶ火花
+	if (desc.nSpark > 0)
+	{
+		Particle::Desc spark;
+		spark.nMaxParticle = desc.nSpark;
+		spark.nBurst = desc.nSpark;
+		spark.fRate = 0.0f;
+		spark.isDeathOnEnd = true;
+		spark.dir = dir;
+		spark.fSpread = desc.fSparkSpread;
+		spark.fSpeedMin = desc.fSparkSpeed * 0.2f;
+		spark.fSpeedMax = desc.fSparkSpeed;
+		spark.gravity = D3DXVECTOR3(0.0f, -0.15f, 0.0f);
+		spark.fDrag = 0.05f;
+		spark.nLifeMin = 12;
+		spark.nLifeMax = 28;
+		spark.fSizeMin = 3.0f;
+		spark.fSizeMax = 7.0f;
+		spark.startCol = D3DXCOLOR(1.0f, 0.95f, 0.8f, 1.0f);
+		spark.endCol = D3DXCOLOR(desc.col.r, desc.col.g, desc.col.b, 0.0f);
+		spark.pTexName = "Effect/effect_glow.png";
+		CreateParticleEmitter(pos, spark);
+	}
+
+	// まわりへ散って、ゆっくり落ちる軽い火花
+	if (desc.nScatter > 0)
+	{
+		Particle::Desc scatter;
+		scatter.nMaxParticle = desc.nScatter;
+		scatter.nBurst = desc.nScatter;
+		scatter.fRate = 0.0f;
+		scatter.isDeathOnEnd = true;
+		scatter.fSpread = D3DX_PI;
+		scatter.fSpeedMin = desc.fScatterSpeed * 0.3f;
+		scatter.fSpeedMax = desc.fScatterSpeed;
+		scatter.gravity = D3DXVECTOR3(0.0f, -0.06f, 0.0f);
+		scatter.fDrag = 0.04f;
+		scatter.nLifeMin = 25;
+		scatter.nLifeMax = 50;
+		scatter.fSizeMin = 2.0f;
+		scatter.fSizeMax = 4.5f;
+		scatter.startCol = D3DXCOLOR(1.0f, 0.85f, 0.5f, 1.0f);
+		scatter.endCol = D3DXCOLOR(desc.col.r, desc.col.g * 0.5f, desc.col.b * 0.5f, 0.0f);
+		scatter.ease = Tween::EASE_IN_QUAD;
+		scatter.pTexName = "Effect/effect_glow.png";
+		CreateParticleEmitter(pos, scatter);
+	}
+
+	// 相手を一瞬光らせる ( ヒットストップ中も光って見えるように、すぐ一番強くする )
+	if (pTarget && desc.nGlowFrame > 0) StartCharacterGlow(pTarget, desc.nGlowFrame, desc.glowCol, 0, desc.nGlowFrame);
+
+	// 小さく揺らす
+	if (desc.fShake > 0.0f) CreateCameraShake(desc.fShake, 10);
+}
+//=========================================================
+// エフェクトで使うテクスチャを読み込みリストに書く
+//=========================================================
+void EffectFactory::SetupLoad(CLoadList& list)
+{
+	list.AddTexture(StreakTex);
+	list.AddTexture(FlareTex);
+	list.AddTexture("Effect/effect_glow.png");
+
+	// 軌跡と衝撃波は、設定の最初の値に入っている物を使う
+	list.AddTexture(TrailDesc().pTexName);
+	list.AddTexture(ShockwaveDesc().pTexName);
 }

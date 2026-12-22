@@ -63,6 +63,7 @@ m_pMaterialBuffer(nullptr),
 m_pScreenVtxBuffer(nullptr),
 m_pShaderScreen(nullptr),
 m_pShaderMeshEffect(nullptr),
+m_pShaderFieldWave(nullptr),
 m_sceneTarget(),
 m_CurrentRaster(RASTER_CULL_BACK),
 m_isWireFrame(false)
@@ -151,6 +152,10 @@ HRESULT CRenderer::Init(HWND hWnd, BOOL /*bWindow*/)
 	m_pShaderMeshEffect = std::make_unique<CShader>();
 	if (FAILED(m_pShaderMeshEffect->Init(m_pDevice.Get(), "data/SHADER/mesh_effect3d.hlsl"))) return E_FAIL;
 
+	// 波打つ地面用シェーダーの読み込み
+	m_pShaderFieldWave = std::make_unique<CShader>();
+	if (FAILED(m_pShaderFieldWave->Init(m_pDevice.Get(), "data/SHADER/field_wave3d.hlsl"))) return E_FAIL;
+
 	return S_OK;
 }
 //=========================================================
@@ -208,6 +213,11 @@ void CRenderer::Uninit(void)
 	{
 		m_pShaderMeshEffect->Uninit();
 		m_pShaderMeshEffect.reset();
+	}
+	if (m_pShaderFieldWave)
+	{
+		m_pShaderFieldWave->Uninit();
+		m_pShaderFieldWave.reset();
 	}
 
 	// 3D を描く画面・画面全体の四角形の破棄

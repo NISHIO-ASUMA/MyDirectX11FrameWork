@@ -14,6 +14,7 @@
 // インクルードファイル
 //*********************************************************
 #include "camera/camera_system_base.h"
+#include "camera/camera_lockon_system.h"
 
 //*********************************************************
 // カメラクラスを定義
@@ -108,6 +109,17 @@ public:
 	void SetFreeMode(bool isFree) { m_isFreeMode = isFree; }
 	bool IsFreeMode(void) const { return m_isFreeMode; }	// 自由カメラか
 
+	/// <summary>
+	/// ロックオンを始める ( 追従は止める )
+	/// </summary>
+	/// <param name="pPlayer">自分</param>
+	/// <param name="pEnemy">敵</param>
+	/// <param name="desc">ロックオンの設定</param>
+	/// <returns>始められなければ false</returns>
+	bool StartLockOn(CTransformComponent* pPlayer, CTransformComponent* pEnemy, const CCameraLockOnSystem::Desc& desc = CCameraLockOnSystem::Desc());
+	void EndLockOn(void);									// ロックオンを終わる ( 追従に戻す )
+	bool IsLockOn(void) const { return m_isLockOn; }		// ロックオン中か
+
 	void ClearSystem(void);										// カメラシステムを全部外す
 	int GetNumSystem(void) const { return static_cast<int>(m_systems.size()); }	// カメラシステムの数
 
@@ -143,4 +155,7 @@ private:
 	ComPtr<ID3D11Buffer> m_pConstantBuffer;	// 定数バッファ
 	std::vector<std::unique_ptr<CCameraSystemBase>> m_systems;	// カメラシステム
 	bool m_isFreeMode;											// 自由カメラか
+	bool m_isLockOn;											// ロックオン中か
+	float m_fSaveDistance;										// ロックオンする前の距離
+	D3DXVECTOR3 m_offset;										// 見た目だけのずれ
 };
