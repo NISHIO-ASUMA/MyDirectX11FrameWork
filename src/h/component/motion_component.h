@@ -47,6 +47,8 @@ public:
 	/// <param name="isRestart">同じモーションでも最初からやり直すか</param>
 	void SetMotion(int nType, int nBlendFrame = 0, bool isRestart = false);
 
+	void SkipFrame(int nFrame);		// 今のモーションを決めたフレーム数だけ先へ進める ( 振りかぶりを飛ばす時など )
+
 	void SetLoop(bool isLoop) { m_isLoop = isLoop; }	// ループの上書き
 	void SetPause(bool isPause) { m_isPause = isPause; }	// 一時停止
 

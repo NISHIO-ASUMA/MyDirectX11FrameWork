@@ -90,7 +90,7 @@ void CBlurComponent::Update(void)
 	if (m_desc.isUseWorldPos)
 	{
 		D3DXVECTOR2 center;
-		if (CalcCenter(center)) param.center = center;
+		if (CalcScreenPos(m_pTransform, center)) param.center = center;
 	}
 
 	// 一番強い頼みが使われる
@@ -133,17 +133,17 @@ float CBlurComponent::GetRate(void) const
 	return fRate;
 }
 //=========================================================
-// 持ち主の位置が画面のどこに映るか
+// 位置が画面のどこに映るかを計算する
 //=========================================================
-bool CBlurComponent::CalcCenter(D3DXVECTOR2& outCenter) const
+bool CBlurComponent::CalcScreenPos(const CTransformComponent* pTransform, D3DXVECTOR2& outPos)
 {
-	if (m_pTransform == nullptr) return false;
+	if (pTransform == nullptr) return false;
 
 	CCamera* pCamera = CManager::GetInstance()->GetCamera();
 	if (pCamera == nullptr) return false;
 
 	// 親も含めた位置
-	const D3DXMATRIX& mtxOwner = m_pTransform->GetMtx();
+	const D3DXMATRIX& mtxOwner = pTransform->GetMtx();
 	const D3DXVECTOR3 pos(mtxOwner._41, mtxOwner._42, mtxOwner._43);
 
 	// カメラの後ろは使わない
@@ -158,9 +158,9 @@ bool CBlurComponent::CalcCenter(D3DXVECTOR2& outCenter) const
 	D3DXVec3TransformCoord(&screen, &pos, &mtxViewProj);
 
 	// 左上 0,0 / 右下 1,1 にする ( 画面の外でも少しはみ出すくらいまで使う )
-	outCenter.x = screen.x * 0.5f + 0.5f;
-	outCenter.y = 0.5f - screen.y * 0.5f;
-	outCenter.x = (std::min)(1.5f, (std::max)(-0.5f, outCenter.x));
-	outCenter.y = (std::min)(1.5f, (std::max)(-0.5f, outCenter.y));
+	outPos.x = screen.x * 0.5f + 0.5f;
+	outPos.y = 0.5f - screen.y * 0.5f;
+	outPos.x = (std::min)(1.5f, (std::max)(-0.5f, outPos.x));
+	outPos.y = (std::min)(1.5f, (std::max)(-0.5f, outPos.y));
 	return true;
 }

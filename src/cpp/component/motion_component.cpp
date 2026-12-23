@@ -355,6 +355,16 @@ void CMotionComponent::ApplyPose(const std::vector<POSE>& pose)
 	}
 }
 //=========================================================
+// 決めたフレーム数だけ先へ進める
+//=========================================================
+void CMotionComponent::SkipFrame(int nFrame)
+{
+	for (int nCnt = 0; nCnt < nFrame; nCnt++)
+	{
+		AdvanceFrame();
+	}
+}
+//=========================================================
 // フレームを進める
 //=========================================================
 void CMotionComponent::AdvanceFrame(void)

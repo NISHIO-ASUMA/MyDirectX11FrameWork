@@ -28,6 +28,7 @@
 #include "physics/physics_debug_renderer.h"
 #include "core/instancing_renderer.h"
 #include "core/blur_renderer.h"
+#include "core/screen_effect_renderer.h"
 #include "core/ghost_renderer.h"
 #include "utility/profiler.h"
 
@@ -54,7 +55,11 @@ m_pInputMouse(nullptr),
 m_pScene(nullptr),
 m_pFade(nullptr),
 m_pPhysicsWorld(nullptr),
-m_isPause(false)
+m_isPause(false),
+m_nSlowTime(0),
+m_nSlowFade(0),
+m_fSlowRate(1.0f),
+m_fSlowStep(0.0f)
 {
 
 }
@@ -172,6 +177,10 @@ HRESULT CManager::Init(HINSTANCE hInstance, HWND hWnd, BOOL bWindow)
 		return E_FAIL;
 	}
 
+	// 画面全体の演出の初期化
+	if (FAILED(CScreenEffectRenderer::GetInstance()->Init(m_pRenderer.get())))
+		return E_FAIL;
+
 	// 光るモデルの描画の初期化
 	if (FAILED(CGhostRenderer::GetInstance()->Init(m_pRenderer->GetDevice())))
 	{
@@ -206,6 +215,9 @@ void CManager::Uninit(void)
 
 	// 画面のブラーの破棄
 	CBlurRenderer::GetInstance()->Uninit();
+
+	// 画面全体の演出の破棄
+	CScreenEffectRenderer::GetInstance()->Uninit();
 
 	// 光るモデルの描画の破棄
 	CGhostRenderer::GetInstance()->Uninit();
@@ -352,8 +364,11 @@ void CManager::Update(void)
 		return;
 	}
 
+	// 時間を遅くしている間は、何フレームかに1回だけゲームを動かす
+	const bool isStep = UpdateSlow();
+
 	// 物理世界の更新
-	if (m_pPhysicsWorld)
+	if (m_pPhysicsWorld && isStep)
 	{
 		CProfiler::CScope scope("物理");
 		m_pPhysicsWorld->Update();
@@ -363,7 +378,10 @@ void CManager::Update(void)
 	if (m_pRenderer)
 	{
 		CProfiler::CScope scope("オブジェクト更新");
-		m_pRenderer->Update();
+		if (isStep) m_pRenderer->Update();
+
+		// 動かさないフレームも、エフェクトと UI だけは普通の速さで動かす
+		else CObjectManager::GetInstance()->Update(CGameObject::PRIORITY_EFFECT, CGameObject::PRIORITY_MAX);
 	}
 
 	// 処理時間と剛体の数を表示
@@ -375,6 +393,38 @@ void CManager::Update(void)
 		CDebugproc::GetInstance()->Print("[PHYSICS] 剛体:%u 起きている:%u\n",
 			pSystem->GetNumBodies(), pSystem->GetNumActiveBodies(JPH::EBodyType::RigidBody));
 	}
+}
+//=========================================================
+// 時間を遅くする
+//=========================================================
+void CManager::StartSlow(int nFrame, float fRate, int nFadeFrame)
+{
+	m_nSlowTime = nFrame;
+	m_nSlowFade = nFadeFrame;
+	m_fSlowRate = std::clamp(fRate, 0.0f, 1.0f);
+	m_fSlowStep = 0.0f;
+}
+//=========================================================
+// このフレームでゲームを動かすか
+//=========================================================
+bool CManager::UpdateSlow(void)
+{
+	if (m_nSlowTime <= 0) return true;
+
+	// 終わりの方は、だんだん普通の速さへ戻す
+	float fRate = m_fSlowRate;
+	if (m_nSlowTime < m_nSlowFade)
+	{
+		fRate += (1.0f - m_fSlowRate) * (1.0f - static_cast<float>(m_nSlowTime) / m_nSlowFade);
+	}
+	m_nSlowTime--;
+
+	// 時間の速さをためていき、1フレーム分たまったら動かす
+	m_fSlowStep += fRate;
+	if (m_fSlowStep < 1.0f) return false;
+
+	m_fSlowStep -= 1.0f;
+	return true;
 }
 //=========================================================
 // 描画処理
@@ -392,6 +442,7 @@ void CManager::SetScene(std::unique_ptr<CScene> pNewScene)
 {
 	// ポーズしたままシーンが変わっても、次のシーンは動くようにする
 	m_isPause = false;
+	m_nSlowTime = 0;
 
 	// 今のシーンを破棄
 	if (m_pScene)

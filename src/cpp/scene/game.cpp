@@ -18,7 +18,9 @@
 #include "Factory/mesh_factory.h"
 #include "camera/camera_follow_system.h"
 #include "component/dodge_component.h"
+#include "component/enemy_attack_component.h"
 #include "component/motion_component.h"
+#include "component/parry_component.h"
 #include "component/player_component.h"
 #include "component/rigidbody_component.h"
 #include "component/transform_component.h"
@@ -46,6 +48,8 @@ namespace GAMEINFO
 	constexpr int AttackMotion = 2;		// 攻撃
 	constexpr int ComboMotion = 7;		// コンボ
 	constexpr int DodgeMotion = 9;		// 回避
+	constexpr int StaggerMotion = 10;	// よろける
+	constexpr int StaggerFrame = 40;	// 攻撃を受けてよろける時間
 	constexpr int ComboInterval = 12;	// コンボが同じ相手にまた当たるまでの時間
 
 	// 刀 ( motionSamurai.txt )
@@ -60,6 +64,8 @@ namespace GAMEINFO
 CGame::CGame() : CScene(CScene::MODE_GAME),
 m_pPlayer(nullptr),
 m_pEnemy(nullptr),
+m_nNumParry(0),
+m_nParryTime(0),
 m_pause()
 {
 
@@ -111,13 +117,15 @@ void CGame::Uninit(void)
 void CGame::Update(void)
 {
 	CDebugproc::GetInstance()->Print("scene : [ GAME ]\n");
-	CDebugproc::GetInstance()->Print("[KEY] WASD:移動 SPACE:ジャンプ 左CTRL:回避 Q:ロックオン I:攻撃 M:コンボ P:ポーズ\n");
+	CDebugproc::GetInstance()->Print("[KEY] WASD:移動 SPACE:ジャンプ 左CTRL:回避 Q:ロックオン I:攻撃 M:コンボ F:パリィ P:ポーズ\n");
+	CDebugproc::GetInstance()->Print("[PARRY] 弾いた数:%d 押してから弾くまで:%dフレーム\n", m_nNumParry, m_nParryTime);
 
 	// ポーズ中はゲームの操作をしない
 	if (m_pause.Update()) return;
 
 	UpdateLockOn();
 	UpdateAttack();
+	UpdateParry();
 	UpdateFall();
 }
 //=========================================================
@@ -159,6 +167,9 @@ HRESULT CGame::CreatePlayer(void)
 		});
 	}
 
+	// パリィ
+	m_pPlayer->AddComponent<CParryComponent>();
+
 	// 後ろから追いかけるカメラ
 	CTransformComponent* pTransform = nullptr;
 	CCamera* pCamera = CManager::GetInstance()->GetCamera();
@@ -179,13 +190,38 @@ HRESULT CGame::CreateEnemy(void)
 	m_pEnemy = CharactorFactory::SimpleCharactor(GAMEINFO::EnemyPos, D3DXVECTOR3(0.0f, D3DX_PI, 0.0f), GAMEINFO::EnemyMotion);
 	if (m_pEnemy == nullptr) return E_FAIL;
 
-	// すり抜けないように、動かない当たり判定を付ける ( 半径20・高さ80 )
+	// すり抜けないように当たり判定を付ける ( 半径20・高さ80。位置はプログラムで動かす )
 	CRigidBodyComponent::Desc body;
 	body.shape = ColliderShape::Capsule(20.0f, 20.0f, D3DXVECTOR3(0.0f, 40.0f, 0.0f));
-	body.motion = CRigidBodyComponent::MOTION_STATIC;
+	body.motion = CRigidBodyComponent::MOTION_KINEMATIC;
 	body.group = PhysicsGroup::GROUP_ENEMY;
 	body.mask = PhysicsGroup::MASK_ENEMY;
 	m_pEnemy->AddComponent<CRigidBodyComponent>(body);
+
+	// 刀の当たり判定 ( プレイヤーだけに当たる )
+	CWeaponHitComponent::Desc weapon;
+	weapon.nPartIdx = GAMEINFO::KatanaPart;
+	weapon.base = GAMEINFO::KatanaBase;
+	weapon.tip = GAMEINFO::KatanaTip;
+	weapon.mask = PhysicsGroup::GROUP_PLAYER;
+	if (CWeaponHitComponent* pWeaponHit = m_pEnemy->AddComponent<CWeaponHitComponent>(weapon))
+	{
+		// 回避の無敵中は当たらない
+		pWeaponHit->SetOnCheck([](CGameObject* pObject)
+		{
+			CDodgeComponent* pDodge = nullptr;
+			return !(pObject->TryGetComponent(pDodge) && pDodge->IsInvincible());
+		});
+		pWeaponHit->SetOnHit([this](const CWeaponHitComponent::HIT& hit)
+		{
+			OnHitPlayer(hit.pos, hit.dir);
+		});
+	}
+
+	// 近くに来たプレイヤーを攻撃する
+	CTransformComponent* pPlayer = nullptr;
+	CEnemyAttackComponent* pAttack = m_pEnemy->AddComponent<CEnemyAttackComponent>();
+	if (pAttack && m_pPlayer && m_pPlayer->TryGetComponent(pPlayer)) pAttack->SetTarget(pPlayer);
 
 	return S_OK;
 }
@@ -241,6 +277,48 @@ void CGame::UpdateAttack(void)
 	{
 		pWeaponHit->Start(nFrame, nMotion == GAMEINFO::ComboMotion ? GAMEINFO::ComboInterval : 0);
 	}
+}
+//=========================================================
+// パリィ
+//=========================================================
+void CGame::UpdateParry(void)
+{
+	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
+	CParryComponent* pParry = nullptr;
+	if (pKeyboard == nullptr || m_pPlayer == nullptr || !m_pPlayer->TryGetComponent(pParry)) return;
+
+	if (pKeyboard->GetTrigger(DIK_F)) pParry->Start();
+}
+//=========================================================
+// 敵の攻撃がプレイヤーに届いた時
+//=========================================================
+void CGame::OnHitPlayer(const D3DXVECTOR3& pos, const D3DXVECTOR3& dir)
+{
+	CParryComponent* pParry = nullptr;
+	CTransformComponent* pEnemy = nullptr;
+	CTransformComponent* pPlayerTransform = nullptr;
+	CEnemyAttackComponent* pAttack = nullptr;
+	const bool isParry = m_pPlayer->TryGetComponent(pParry) && pParry->IsParry() && m_pPlayer->TryGetComponent(pPlayerTransform) &&
+		m_pEnemy->TryGetComponent(pEnemy) && m_pEnemy->TryGetComponent(pAttack);
+
+	// 当たった : プレイヤーがよろける
+	if (!isParry)
+	{
+		EffectFactory::CreateHitEffect(pos, dir, m_pPlayer);
+
+		CPlayerComponent* pPlayer = nullptr;
+		if (m_pPlayer->TryGetComponent(pPlayer)) pPlayer->Stagger(GAMEINFO::StaggerMotion, GAMEINFO::StaggerFrame);
+		return;
+	}
+
+	// 弾いた : 敵がよろけて、お互いに後ろへ滑る
+	m_nNumParry++;
+	m_nParryTime = pParry->GetTime();
+	pParry->Success(pEnemy->GetWorldPos());
+	pAttack->Stagger(pPlayerTransform->GetWorldPos());
+
+	// 火花・ブラー・体の光・残像
+	EffectFactory::CreateParryEffect(pos, dir, m_pPlayer, m_pEnemy);
 }
 //=========================================================
 // 地面から落ちたら最初の場所へ戻す

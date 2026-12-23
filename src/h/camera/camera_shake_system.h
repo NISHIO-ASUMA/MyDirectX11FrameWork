@@ -31,7 +31,7 @@ public:
 	//*************************
 	struct Desc
 	{
-		float fPower = 6.0f;					// 揺れの大きさ
+		float fPower = 10.0f;					// 揺れの大きさ
 		int nLife = 30;							// 揺れる時間 ( フレーム数 )
 		float fSpeed = 1.2f;					// 揺れの細かさ ( 1フレームに進む角度 )
 		float fHorizontal = 0.6f;				// 横の揺れの割合

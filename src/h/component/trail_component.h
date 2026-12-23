@@ -50,6 +50,12 @@ public:
 	void SetStopObject(const CGameObject* pObject) { m_pStopObject = pObject; }	// これがヒットストップ中は一緒に止まる
 	void SetDeathOnEnd(bool isDeath) { m_isDeathOnEnd = isDeath; }	// 消え終わったら持ち主を消すか
 
+	/// <summary>
+	/// 決めた相手と一緒に止まる設定の軌跡を、全部やめる ( 攻撃の途中でよろけた時など )
+	/// </summary>
+	/// <param name="pObject">SetStopObject で決めた相手</param>
+	static void StopAll(const CGameObject* pObject);
+
 	bool IsEmit(void) const { return m_isEmit; }							// 記録中か
 	bool IsAlive(void) const { return m_isEmit || !m_points.empty(); }		// まだ見えているか
 	int GetNumPoint(void) const { return static_cast<int>(m_points.size()); }	// 残っている位置の数
@@ -70,6 +76,8 @@ private:
 	};
 
 	void AddPoint(void);	// 今の相手の位置を記録
+
+	static std::vector<CTrailComponent*> m_trails;	// 今ある軌跡の一覧
 
 	Mesh::TrailParam m_trail;				// 軌跡の形
 	std::vector<Point> m_points;			// 記録した位置 ( 0 が一番新しい )

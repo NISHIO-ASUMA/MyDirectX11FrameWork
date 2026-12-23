@@ -73,6 +73,7 @@ HRESULT CWeaponHitComponent::Init(void)
 void CWeaponHitComponent::Uninit(void)
 {
 	m_onHit = nullptr;
+	m_onCheck = nullptr;
 	m_targets.clear();
 	m_pWeapon = nullptr;
 	m_nTime = 0;
@@ -137,6 +138,7 @@ void CWeaponHitComponent::Update(void)
 			CPhysicsWorld::RAYCAST_HIT hit;
 			if (!pWorld->RayCast(start, diff, D3DXVec3Length(&diff), hit, m_desc.mask, JPH::BodyID())) return;
 			if (hit.pObject == nullptr || hit.pObject == GetOwner() || !CanHit(hit.pObject)) return;
+			if (m_onCheck && !m_onCheck(hit.pObject)) return;
 
 			for (Result& result : results)
 			{

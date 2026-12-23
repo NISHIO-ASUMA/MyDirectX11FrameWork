@@ -55,6 +55,15 @@ public:
 	/// <param name="nBlendFrame">切り替えにかけるフレーム数</param>
 	void PlayAction(int nMotion, int nBlendFrame = 5);
 
+	void EndAction(void) { m_isAction = false; }	// 攻撃などのモーションを途中で終わらせて、動けるようにする
+
+	/// <summary>
+	/// よろける ( 攻撃を受けた時。出している攻撃も止まる )
+	/// </summary>
+	/// <param name="nMotion">よろけるモーション番号</param>
+	/// <param name="nFrame">動けない時間</param>
+	void Stagger(int nMotion, int nFrame);
+
 	bool IsAction(void) const;	// 攻撃などのモーション中か ( 回避中も含む )
 
 private:
@@ -77,5 +86,6 @@ private:
 	CDodgeComponent* m_pDodge;			// 回避 ( 無くても動く )
 	CMotionComponent* m_pMotion;		// モーション ( 無くても動く )
 	int m_nActionMotion;				// 再生中の攻撃などのモーション番号
+	int m_nActionTime;					// 動けるようになるまでの残り時間 ( 0 ならモーションの最後まで )
 	bool m_isAction;					// 攻撃などのモーション中か
 };

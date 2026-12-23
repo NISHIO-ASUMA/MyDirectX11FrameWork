@@ -163,6 +163,7 @@
     <ClCompile Include="src\cpp\component\collision_test_component.cpp" />
     <ClCompile Include="src\cpp\component\component.cpp" />
     <ClCompile Include="src\cpp\component\dodge_component.cpp" />
+    <ClCompile Include="src\cpp\component\enemy_attack_component.cpp" />
     <ClCompile Include="src\cpp\component\gpu_particle_emitter_component.cpp" />
     <ClCompile Include="src\cpp\component\ground_follow_component.cpp" />
     <ClCompile Include="src\cpp\component\life_component.cpp" />
@@ -174,11 +175,13 @@
     <ClCompile Include="src\cpp\component\model_view_component.cpp" />
     <ClCompile Include="src\cpp\component\model_x_component.cpp" />
     <ClCompile Include="src\cpp\component\motion_component.cpp" />
+    <ClCompile Include="src\cpp\component\parry_component.cpp" />
     <ClCompile Include="src\cpp\component\particle_emitter_component.cpp" />
     <ClCompile Include="src\cpp\component\player_component.cpp" />
     <ClCompile Include="src\cpp\component\polygon_2d_component.cpp" />
     <ClCompile Include="src\cpp\component\polygon_3d_component.cpp" />
     <ClCompile Include="src\cpp\component\rigidbody_component.cpp" />
+    <ClCompile Include="src\cpp\component\screen_effect_component.cpp" />
     <ClCompile Include="src\cpp\component\shockwave_component.cpp" />
     <ClCompile Include="src\cpp\component\sprite_anim_component.cpp" />
     <ClCompile Include="src\cpp\component\trail_component.cpp" />
@@ -206,6 +209,7 @@
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|x64'">pch.h</PrecompiledHeaderFile>
     </ClCompile>
     <ClCompile Include="src\cpp\core\renderer.cpp" />
+    <ClCompile Include="src\cpp\core\screen_effect_renderer.cpp" />
     <ClCompile Include="src\cpp\core\shader.cpp" />
     <ClCompile Include="src\cpp\core\texture.cpp" />
     <ClCompile Include="src\cpp\Factory\character_panel_factory.cpp" />
@@ -258,6 +262,7 @@
     <ClInclude Include="src\h\component\collision_test_component.h" />
     <ClInclude Include="src\h\component\component.h" />
     <ClInclude Include="src\h\component\dodge_component.h" />
+    <ClInclude Include="src\h\component\enemy_attack_component.h" />
     <ClInclude Include="src\h\component\gpu_particle_emitter_component.h" />
     <ClInclude Include="src\h\component\ground_follow_component.h" />
     <ClInclude Include="src\h\component\life_component.h" />
@@ -270,12 +275,14 @@
     <ClInclude Include="src\h\component\model_view_component.h" />
     <ClInclude Include="src\h\component\model_x_component.h" />
     <ClInclude Include="src\h\component\motion_component.h" />
+    <ClInclude Include="src\h\component\parry_component.h" />
     <ClInclude Include="src\h\component\particle_desc.h" />
     <ClInclude Include="src\h\component\particle_emitter_component.h" />
     <ClInclude Include="src\h\component\player_component.h" />
     <ClInclude Include="src\h\component\polygon_2d_component.h" />
     <ClInclude Include="src\h\component\polygon_3d_component.h" />
     <ClInclude Include="src\h\component\rigidbody_component.h" />
+    <ClInclude Include="src\h\component\screen_effect_component.h" />
     <ClInclude Include="src\h\component\shockwave_component.h" />
     <ClInclude Include="src\h\component\sprite_anim_component.h" />
     <ClInclude Include="src\h\component\trail_component.h" />
@@ -298,6 +305,7 @@
     <ClInclude Include="src\h\core\motion_load.h" />
     <ClInclude Include="src\h\core\pch.h" />
     <ClInclude Include="src\h\core\renderer.h" />
+    <ClInclude Include="src\h\core\screen_effect_renderer.h" />
     <ClInclude Include="src\h\core\shader.h" />
     <ClInclude Include="src\h\core\texture.h" />
     <ClInclude Include="src\h\Factory\character_panel_factory.h" />
@@ -457,6 +465,14 @@
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
     <FxCompile Include="data\SHADER\screen.hlsl">
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VSMain</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="data\SHADER\screen_effect.hlsl">
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>

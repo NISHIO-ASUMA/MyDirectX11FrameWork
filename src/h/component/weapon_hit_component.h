@@ -75,6 +75,12 @@ public:
 	void SetDesc(const Desc& desc);												// 設定の変更 ( 武器を替えた時など )
 	void SetOnHit(std::function<void(const HIT&)> onHit) { m_onHit = onHit; }	// 当たった時に呼ぶ関数
 
+	/// <summary>
+	/// 当てていい相手かを調べる関数を決める ( 回避の無敵など。false を返すと当たらなかったことになる )
+	/// </summary>
+	/// <param name="onCheck">調べる関数 ( 無しなら全員に当たる )</param>
+	void SetOnCheck(std::function<bool(CGameObject*)> onCheck) { m_onCheck = onCheck; }
+
 	bool IsActive(void) const { return m_nTime > 0; }		// 判定中か
 	const Desc& GetDesc(void) const { return m_desc; }		// 設定の取得
 
@@ -94,6 +100,7 @@ private:
 
 	Desc m_desc;								// 設定
 	std::function<void(const HIT&)> m_onHit;	// 当たった時に呼ぶ関数
+	std::function<bool(CGameObject*)> m_onCheck;	// 当てていい相手かを調べる関数
 	std::vector<HitTarget> m_targets;			// もう当たった相手
 	CTransformComponent* m_pWeapon;				// 武器の空間情報
 	D3DXVECTOR3 m_lastBase;						// 前のフレームの根元

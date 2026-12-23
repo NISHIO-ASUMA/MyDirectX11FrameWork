@@ -15,6 +15,7 @@
 //*********************************************************
 #include "object/object_manager.h"
 #include "core/blur_renderer.h"
+#include "core/screen_effect_renderer.h"
 #include "core/ghost_renderer.h"
 #include "core/shader.h"
 #include "component/model_view_component.h"
@@ -972,8 +973,8 @@ void CRenderer::DrawSceneToBackBuffer(void)
 	ID3D11RenderTargetView* pRTV = m_pRenderTargetView.Get();
 	m_pContext->OMSetRenderTargets(1, &pRTV, m_pDepthStencilView.Get());
 
-	// 上書きで写す
+	// 上書きで写す ( 頼まれていれば、画面の色を変えてスピードラインを足す )
 	SetBlendState(BLEND_NONE);
-	DrawFullScreen(pScreen);
+	DrawFullScreen(pScreen, CScreenEffectRenderer::GetInstance()->Prepare());
 	SetBlendState(BLEND_ALPHA);
 }

@@ -63,9 +63,15 @@ public:
 	const Desc& GetDesc(void) const { return m_desc; }		// 設定の取得
 	float GetRate(void) const;								// 今の強さの割合 ( 0～1 )
 
-private:
+	/// <summary>
+	/// 位置が画面のどこに映るかを計算する
+	/// </summary>
+	/// <param name="pTransform">調べる空間情報</param>
+	/// <param name="outPos">画面の位置 ( 左上 0,0 / 右下 1,1 )。映らない時は変えない</param>
+	/// <returns>映っていれば true</returns>
+	static bool CalcScreenPos(const CTransformComponent* pTransform, D3DXVECTOR2& outPos);
 
-	bool CalcCenter(D3DXVECTOR2& outCenter) const;			// 持ち主の位置が画面のどこに映るか
+private:
 
 	CTransformComponent* m_pTransform;	// 持ち主の空間情報
 	Desc m_desc;						// ブラーの設定

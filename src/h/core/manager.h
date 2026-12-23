@@ -61,6 +61,14 @@ public:
 	void SetPause(bool isPause) { m_isPause = isPause; }	// ポーズの設定 ( 止めている間は PRIORITY_PAUSE のオブジェクトだけ動く )
 	bool IsPause(void) const { return m_isPause; }			// ポーズ中か
 
+	/// <summary>
+	/// 少しの間だけ時間を遅くする ( エフェクトとカメラは普通の速さで動く )
+	/// </summary>
+	/// <param name="nFrame">遅くする時間 ( 本当のフレーム数 )</param>
+	/// <param name="fRate">時間の速さ ( 1 で普通、0.2 なら5分の1 )</param>
+	/// <param name="nFadeFrame">終わりに、だんだん普通の速さへ戻す時間</param>
+	void StartSlow(int nFrame, float fRate, int nFadeFrame = 10);
+
 public:
 	static CManager* GetInstance(void);
 
@@ -68,6 +76,8 @@ private:
 
 	CManager();
 	~CManager();
+
+	bool UpdateSlow(void);	// このフレームでゲームを動かすか ( 遅くしている間は何フレームかに1回だけ true )
 
 	// コピー禁止
 	CManager(const CManager&) = delete;
@@ -87,4 +97,8 @@ private:
 	std::unique_ptr<CFade> m_pFade;						// フェードクラス
 	std::unique_ptr<CPhysicsWorld> m_pPhysicsWorld;		// 物理世界
 	bool m_isPause;										// ポーズ中か
+	int m_nSlowTime;									// 時間を遅くする残りのフレーム数
+	int m_nSlowFade;									// 普通の速さへ戻す時間
+	float m_fSlowRate;									// 時間の速さ
+	float m_fSlowStep;									// たまった時間 ( 1 になったら1回動かす )
 };

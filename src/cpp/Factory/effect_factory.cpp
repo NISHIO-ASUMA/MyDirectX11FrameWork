@@ -428,8 +428,8 @@ CGameObject* EffectFactory::CreateScreenBlur(int nLife, float fAlpha, float fSca
 //=========================================================
 CGameObject* EffectFactory::CreateScreenBlur(const D3DXVECTOR3& pos, const CBlurComponent::Desc& desc, CTransformComponent* pFollow)
 {
-	// 見た目は無いので描画番号は何でもよい
-	CGameObject* pObject = CObjectManager::GetInstance()->CreateObject(CGameObject::PRIORITY_NONE);
+	// 時間を遅くしている間も普通の速さで動くように、エフェクトの描画番号にする
+	CGameObject* pObject = CObjectManager::GetInstance()->CreateObject(CGameObject::PRIORITY_EFFECT);
 	if (pObject == nullptr) return nullptr;
 
 	// 空間情報 ( 流れの中心の位置 )
@@ -831,6 +831,133 @@ void EffectFactory::CreateHitEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& d
 
 	// 小さく揺らす
 	if (desc.fShake > 0.0f) CreateCameraShake(desc.fShake, 10);
+}
+//=========================================================
+// 画面の色を変えて、スピードラインを出す
+//=========================================================
+CGameObject* EffectFactory::CreateScreenEffect(const D3DXVECTOR3& pos, const CScreenEffectComponent::Desc& desc)
+{
+	CGameObject* pObject = CObjectManager::GetInstance()->CreateObject(CGameObject::PRIORITY_EFFECT);
+	if (pObject == nullptr) return nullptr;
+
+	if (pObject->AddComponent<CTransformComponent>(pos) == nullptr || pObject->AddComponent<CScreenEffectComponent>(desc) == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	return pObject;
+}
+//=========================================================
+// 体から光の粒を出す
+//=========================================================
+CGameObject* EffectFactory::CreateBodySpark(CGameObject* pTarget, int nFrame, const D3DXCOLOR& col)
+{
+	if (pTarget == nullptr || nFrame <= 0) return nullptr;
+
+	Particle::Desc spark;
+	spark.nMaxParticle = 500;
+	spark.nBurst = 60;		// 弾いた瞬間にまとめて出す
+	spark.fRate = 6.0f;		// その後も出し続ける
+	spark.nDuration = nFrame;
+	spark.isDeathOnEnd = true;
+
+	// 体を包む箱の中から、いろいろな方へ出てゆっくり昇る
+	spark.shape = Particle::SHAPE_BOX;
+	spark.shapeSize = D3DXVECTOR3(14.0f, 36.0f, 14.0f);
+	spark.fSpread = D3DX_PI;
+	spark.fSpeedMin = 0.4f;
+	spark.fSpeedMax = 2.2f;
+	spark.gravity = D3DXVECTOR3(0.0f, 0.03f, 0.0f);
+	spark.fDrag = 0.05f;
+	spark.nLifeMin = 25;
+	spark.nLifeMax = 55;
+
+	// 始めは白っぽく光って、決めた色になりながら小さくなって消える
+	spark.fSizeMin = 3.0f;
+	spark.fSizeMax = 7.0f;
+	spark.startCol = D3DXCOLOR(1.0f, 0.95f, 0.7f, 1.0f);
+	spark.endCol = D3DXCOLOR(col.r, col.g, col.b, 0.0f);
+	spark.pTexName = "Effect/effect_glow.png";
+
+	// 相手の子にして、体の真ん中に付ける
+	CTransformComponent* pParent = nullptr;
+	CTransformComponent* pTransform = nullptr;
+	CGameObject* pSpark = CreateParticleEmitter(D3DXVECTOR3(0.0f, 40.0f, 0.0f), spark);
+	if (pSpark && pTarget->TryGetComponent(pParent) && pSpark->TryGetComponent(pTransform)) pTransform->SetParent(pParent);
+
+	return pSpark;
+}
+//=========================================================
+// 滑る足元に土ぼこりを出す
+//=========================================================
+CGameObject* EffectFactory::CreateSlideDust(CGameObject* pTarget, int nFrame)
+{
+	if (pTarget == nullptr || nFrame <= 0) return nullptr;
+
+	Particle::Desc dust;
+	dust.nMaxParticle = 400;
+	dust.fRate = 5.0f;
+	dust.nDuration = nFrame;
+	dust.isDeathOnEnd = true;
+	dust.shape = Particle::SHAPE_BOX;
+	dust.shapeSize = D3DXVECTOR3(16.0f, 1.0f, 16.0f);
+	dust.fSpread = 1.0f;
+	dust.fSpeedMin = 0.3f;
+	dust.fSpeedMax = 1.2f;
+	dust.fDrag = 0.05f;
+	dust.nLifeMin = 35;
+	dust.nLifeMax = 65;
+	dust.fSizeMin = 8.0f;
+	dust.fSizeMax = 16.0f;
+	dust.fEndScale = 2.2f;
+	dust.startCol = D3DXCOLOR(0.5f, 0.45f, 0.4f, 0.35f);
+	dust.endCol = D3DXCOLOR(0.5f, 0.45f, 0.4f, 0.0f);
+	dust.pTexName = "Effect/effect_glow.png";
+
+	// 相手の子にして足元に付ける ( 出た粒はその場に残る )
+	CTransformComponent* pParent = nullptr;
+	CTransformComponent* pTransform = nullptr;
+	CGameObject* pDust = CreateParticleEmitter(D3DXVECTOR3(0.0f, 3.0f, 0.0f), dust);
+	if (pDust && pTarget->TryGetComponent(pParent) && pDust->TryGetComponent(pTransform)) pTransform->SetParent(pParent);
+
+	return pDust;
+}
+//=========================================================
+// パリィで弾いた時のエフェクトを出す
+//=========================================================
+void EffectFactory::CreateParryEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& dir, CGameObject* pPlayer, CGameObject* pEnemy,
+	const ParryDesc& desc)
+{
+	// 弾いた所の光と火花
+	CreateHitEffect(pos, dir, pEnemy, desc.hit);
+
+	// カメラの振動 ( 時間を遅くしている間も普通の速さで揺れる )
+	if (desc.isShake) CreateCameraShake(desc.shake);
+
+	// 弾いた所を中心に、一瞬だけ画面を流す
+	if (desc.blur.nLife > 0) CreateScreenBlur(pos, desc.blur);
+
+	// 画面の色とスピードライン
+	if (desc.isScreen) CreateScreenEffect(pos, desc.screen);
+
+	// 時間を遅くする
+	if (desc.nSlowFrame > 0) CManager::GetInstance()->StartSlow(desc.nSlowFrame, desc.fSlowRate);
+
+	if (pPlayer == nullptr) return;
+
+	// 体を光らせる ( 始めが一番強く、だんだん消える )
+	if (desc.nGlowFrame > 0) StartCharacterGlow(pPlayer, desc.nGlowFrame, desc.glowCol, 1, desc.nGlowFrame / 2);
+
+	// 残像 ( 後ろへ滑る間に写すので、滑った跡に並ぶ )
+	if (desc.nImageFrame > 0) StartAfterImage(pPlayer, desc.nImageFrame, desc.imageCol, desc.nImageInterval, desc.nImageLife);
+
+	// 体から出る光の粒
+	CreateBodySpark(pPlayer, desc.nBodyFrame, desc.bodyCol);
+
+	// 滑る足元の土ぼこり ( 弾いた方と、弾かれた方 )
+	CreateSlideDust(pPlayer, desc.nDustFrame);
+	CreateSlideDust(pEnemy, desc.nDustFrame);
 }
 //=========================================================
 // エフェクトで使うテクスチャを読み込みリストに書く

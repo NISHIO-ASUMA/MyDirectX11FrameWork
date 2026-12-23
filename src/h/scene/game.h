@@ -44,9 +44,13 @@ private:
 	HRESULT CreateEnemy(void);		// 敵を作る
 	void UpdateLockOn(void);		// ロックオンの切り替え
 	void UpdateAttack(void);		// 攻撃
+	void UpdateParry(void);			// パリィ
+	void OnHitPlayer(const D3DXVECTOR3& pos, const D3DXVECTOR3& dir);	// 敵の攻撃がプレイヤーに届いた時 ( 弾いたか、当たったか )
 	void UpdateFall(void);			// 地面から落ちたら最初の場所へ戻す
 
 	CGameObject* m_pPlayer;	// プレイヤー
 	CGameObject* m_pEnemy;	// 敵
+	int m_nNumParry;		// 弾いた数 ( 確認用 )
+	int m_nParryTime;		// 最後に弾いた時の、キーを押してからの時間 ( 確認用 )
 	CPauseMenu m_pause;		// ポーズ画面
 };

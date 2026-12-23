@@ -21,6 +21,7 @@
 #include "utility/tween.h"
 #include "component/particle_desc.h"
 #include "component/blur_component.h"
+#include "component/screen_effect_component.h"
 #include "component/mesh_config.h"
 #include "component/shockwave_component.h"
 #include "camera/camera_shake_system.h"
@@ -84,6 +85,65 @@ namespace EffectFactory
 		int nGlowFrame = 6;										// 相手が光る時間 ( 0 で無し )
 		D3DXCOLOR glowCol = D3DXCOLOR(1.0f, 0.8f, 0.6f, 1.0f);	// 相手の光の色
 		float fShake = 0.8f;									// カメラの揺れ ( 0 で無し )
+	};
+
+	//*************************
+	// パリィのエフェクトの設定 ( 時間は全部フレーム数 )
+	//*************************
+	struct ParryDesc
+	{
+		HitDesc hit;												// 弾いた所の光と火花
+
+		CBlurComponent::Desc blur;									// 一瞬だけかけるブラー ( 中心は弾いた位置 )
+
+		D3DXCOLOR glowCol = D3DXCOLOR(1.0f, 0.35f, 0.7f, 1.0f);		// 体の光の色
+		int nGlowFrame = 30;										// 体が光る時間 ( 0 で無し )
+
+		D3DXCOLOR imageCol = D3DXCOLOR(1.0f, 0.35f, 0.7f, 0.8f);	// 残像の色
+		int nImageFrame = 30;										// 残像を写し続ける時間 ( 0 で無し )
+		int nImageInterval = 2;										// 残像を写す間隔 ( 小さいほど多い )
+		int nImageLife = 20;										// 残像が消えるまでの時間
+
+		int nBodyFrame = 40;										// 体から光の粒を出す時間 ( 0 で無し )
+		D3DXCOLOR bodyCol = D3DXCOLOR(1.0f, 0.82f, 0.25f, 1.0f);	// 体から出る光の粒の色
+
+		int nDustFrame = 50;										// 滑る足元に土ぼこりを出す時間 ( 0 で無し )
+
+		bool isShake = true;										// カメラを振動させるか
+		CCameraShakeSystem::Desc shake;								// 振動の設定
+
+		bool isScreen = true;										// 画面の色を変えて、スピードラインを出すか
+		CScreenEffectComponent::Desc screen;						// 画面の色とスピードラインの設定
+
+		int nSlowFrame = 20;										// 時間を遅くする時間 ( 0 で無し )
+		float fSlowRate = 0.2f;										// 時間の速さ ( 1 で普通 )
+
+		// 最初の値 ( 普通のヒットより強くする )
+		ParryDesc()
+		{
+			hit.fFlareSize = 320.0f;
+			hit.nSpark = 200;
+			hit.fSparkSpeed = 11.0f;
+			hit.nScatter = 180;
+			hit.fScatterSpeed = 4.5f;
+			hit.fShake = 0.0f;	// 揺れは下の振動でまとめて決める
+
+			// 刀がぶつかった感じの、細かくて強い振動
+			shake.fPower = 7.0f;
+			shake.nLife = 26;
+			shake.fSpeed = 1.9f;
+			shake.fHorizontal = 0.9f;
+			shake.fVertical = 1.0f;
+			shake.ease = Tween::EASE_LINEAR;	// 同じ割合で弱くする ( 強い揺れが長めに残る )
+
+			// すぐ強くなって、だんだん消える
+			blur.fAlpha = 0.86f;
+			blur.fScale = 1.04f;
+			blur.nLife = 50;
+			blur.nFadeIn = 1;
+			blur.nFadeOut = 38;
+			blur.isUseWorldPos = true;
+		}
 	};
 
 	//*************************
@@ -444,6 +504,42 @@ namespace EffectFactory
 	/// <param name="pos">たたきつけた位置 ( 高さは地面に合わせる )</param>
 	/// <param name="desc">たたきつけの設定</param>
 	void CreateGroundSlam(const D3DXVECTOR3& pos, const SlamDesc& desc);
+
+	/// <summary>
+	/// 画面の色を変えて、スピードラインを出す
+	/// </summary>
+	/// <param name="pos">スピードラインの中心</param>
+	/// <param name="desc">演出の設定</param>
+	/// <returns>生成したオブジェクト ( 時間が来たら自分で消える )</returns>
+	CGameObject* CreateScreenEffect(const D3DXVECTOR3& pos, const CScreenEffectComponent::Desc& desc = CScreenEffectComponent::Desc());
+
+	/// <summary>
+	/// 体から光の粒を出す ( 相手に付いていき、出た粒はその場に残るので、動くと尾を引く )
+	/// </summary>
+	/// <param name="pTarget">光の粒を出す相手</param>
+	/// <param name="nFrame">出す時間 ( フレーム数 )</param>
+	/// <param name="col">粒の色</param>
+	/// <returns>生成したオブジェクト ( 粒が全部消えたら自分で消える )</returns>
+	CGameObject* CreateBodySpark(CGameObject* pTarget, int nFrame, const D3DXCOLOR& col = D3DXCOLOR(1.0f, 0.82f, 0.25f, 1.0f));
+
+	/// <summary>
+	/// 滑る足元に土ぼこりを出す ( 相手に付いていき、出た粒はその場に残る )
+	/// </summary>
+	/// <param name="pTarget">滑っている相手</param>
+	/// <param name="nFrame">出す時間 ( フレーム数 )</param>
+	/// <returns>生成したオブジェクト ( 粒が全部消えたら自分で消える )</returns>
+	CGameObject* CreateSlideDust(CGameObject* pTarget, int nFrame);
+
+	/// <summary>
+	/// パリィで弾いた時のエフェクトを出す ( 火花 + ブラー + 体の光 + 残像 + 足元の土ぼこり + 画面の色 + スピードライン + スローモーション )
+	/// </summary>
+	/// <param name="pos">弾いた位置</param>
+	/// <param name="dir">刃の動いた向き</param>
+	/// <param name="pPlayer">弾いた方</param>
+	/// <param name="pEnemy">弾かれた方</param>
+	/// <param name="desc">パリィのエフェクトの設定</param>
+	void CreateParryEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& dir, CGameObject* pPlayer, CGameObject* pEnemy,
+		const ParryDesc& desc = ParryDesc());
 
 	/// <summary>
 	/// エフェクトで使うテクスチャを読み込みリストに書く ( エフェクトを使うシーンの SetupLoad から呼ぶ )

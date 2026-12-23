@@ -20,7 +20,9 @@
 #include "component/character_component.h"
 #include "component/motion_component.h"
 #include "component/dodge_component.h"
+#include "component/trail_component.h"
 #include "component/transform_component.h"
+#include "component/weapon_hit_component.h"
 
 //=========================================================
 // コンストラクタ
@@ -31,6 +33,7 @@ m_pTransform(nullptr),
 m_pDodge(nullptr),
 m_pMotion(nullptr),
 m_nActionMotion(-1),
+m_nActionTime(0),
 m_isAction(false)
 {
 	// キャラクターより先に入力を渡す
@@ -91,7 +94,8 @@ void CPlayerComponent::Update(void)
 		m_pCharacter->Move(VECTOR3_NULL);
 
 		const bool isEnd = m_pMotion == nullptr || m_pMotion->IsFinish() || m_pMotion->GetMotionType() != m_nActionMotion;
-		if (!isEnd) return;
+		const bool isTimeUp = m_nActionTime > 0 && --m_nActionTime == 0;
+		if (!isEnd && !isTimeUp) return;
 
 		m_isAction = false;
 	}
@@ -191,7 +195,21 @@ void CPlayerComponent::PlayAction(int nMotion, int nBlendFrame)
 	m_pMotion->SetMotion(nMotion, nBlendFrame, true);
 	m_pMotion->SetLoop(false);
 	m_nActionMotion = nMotion;
+	m_nActionTime = 0;
 	m_isAction = true;
+}
+//=========================================================
+// よろける
+//=========================================================
+void CPlayerComponent::Stagger(int nMotion, int nFrame)
+{
+	// 出している攻撃を止める ( 当たり判定と軌跡 )
+	CWeaponHitComponent* pWeaponHit = nullptr;
+	if (GetOwner()->TryGetComponent(pWeaponHit)) pWeaponHit->Stop();
+	CTrailComponent::StopAll(GetOwner());
+
+	PlayAction(nMotion);
+	m_nActionTime = nFrame;
 }
 //=========================================================
 // 攻撃などのモーション中か ( 回避中も含む )

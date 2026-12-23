@@ -40,6 +40,11 @@ namespace
 	}
 }
 
+//*********************************************************
+// 静的メンバ変数
+//*********************************************************
+std::vector<CTrailComponent*> CTrailComponent::m_trails;
+
 //=========================================================
 // コンストラクタ
 //=========================================================
@@ -58,13 +63,17 @@ m_isDeathOnEnd(false)
 	m_trail.nMaxPoint = (std::max)(m_trail.nMaxPoint, 2);
 	m_trail.nDiv = (std::max)(m_trail.nDiv, 1);
 	m_points.reserve(m_trail.nMaxPoint);
+
+	// 一覧に入れる
+	m_trails.push_back(this);
 }
 //=========================================================
 // デストラクタ
 //=========================================================
 CTrailComponent::~CTrailComponent()
 {
-
+	// 一覧から外す
+	std::erase(m_trails, this);
 }
 //=========================================================
 // 更新処理
@@ -126,6 +135,16 @@ void CTrailComponent::Stop(void)
 {
 	m_isEmit = false;
 	m_nEmitTime = 0;
+}
+//=========================================================
+// 決めた相手の軌跡を全部やめる
+//=========================================================
+void CTrailComponent::StopAll(const CGameObject* pObject)
+{
+	for (CTrailComponent* pTrail : m_trails)
+	{
+		if (pTrail->m_pStopObject == pObject) pTrail->Stop();
+	}
 }
 //=========================================================
 // 全部消す

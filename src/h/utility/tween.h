@@ -83,6 +83,17 @@ namespace Tween
 	/// <returns>補間に使う割合</returns>
 	float Ease(EASE ease, float fRate);
 
+	/// <summary>
+	/// 後ろへ滑る時のイージング ( なめらかに動き出して伸び、長めに減速して止まる )
+	/// </summary>
+	/// <param name="fRate">進んだ割合 ( 0～1 )</param>
+	/// <returns>滑った距離の割合</returns>
+	inline float EaseSlide(float fRate)
+	{
+		// なめらかに動き出す形に、終わりへ向けてゆっくりになる形を重ねる
+		return Ease(EASE_OUT_QUAD, Ease(EASE_INOUT_SINE, fRate));
+	}
+
 	//*************************
 	// 値の補間 ( 型ごとに用意 )
 	//*************************
