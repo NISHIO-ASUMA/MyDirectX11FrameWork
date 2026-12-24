@@ -10,6 +10,11 @@
 //*********************************************************
 #include "object/game_object.h"
 
+//*********************************************************
+// インクルードファイル
+//*********************************************************
+#include "core/manager.h"
+
 //=========================================================
 // コンストラクタ
 //=========================================================
@@ -18,6 +23,10 @@ m_isDeath(false),
 m_isActive(true),
 m_nHitStop(0),
 m_isHitStop(false),
+m_nSlowTime(0),
+m_fSlowRate(1.0f),
+m_fSlowStep(0.0f),
+m_isSlowSkip(false),
 m_nViewNo(0)
 {
 
@@ -61,10 +70,26 @@ void CGameObject::PreUpdateComponent(void)
 
 	// ヒットストップ ( 止まるかはここで1回だけ決める )
 	m_isHitStop = m_nHitStop > 0;
+	m_isSlowSkip = false;
 	if (m_isHitStop)
 	{
 		m_nHitStop--;
 		return;
+	}
+
+	// このオブジェクトだけ遅くしている間は、何フレームかに1回だけ動かす
+	if (m_nSlowTime > 0 && !CManager::GetInstance()->IsSlow())
+	{
+		m_nSlowTime--;
+		m_fSlowStep += m_fSlowRate;
+		if (m_fSlowStep < 1.0f)
+		{
+			// 軌跡なども一緒に止まるように、ヒットストップと同じ扱いにする
+			m_isSlowSkip = true;
+			m_isHitStop = true;
+			return;
+		}
+		m_fSlowStep -= 1.0f;
 	}
 
 	for (size_t nCnt = 0; nCnt < m_vecComponents.size(); nCnt++)
@@ -80,6 +105,13 @@ void CGameObject::PreUpdateComponent(void)
 //=========================================================
 void CGameObject::UpdateComponent(void)
 {
+	// 遅くしていて動かさないフレームは、途中の見た目だけ作る
+	if (m_isSlowSkip)
+	{
+		UpdateSlowComponent(m_fSlowStep);
+		return;
+	}
+
 	// 死亡・停止中は更新しない
 	if (m_isDeath || !m_isActive || m_isHitStop) return;
 
@@ -106,6 +138,36 @@ void CGameObject::PostUpdateComponent(void)
 			m_vecComponents[nCnt]->PostUpdate();
 		}
 	}
+
+	// 遅くしている間は、動かしたフレームも次までの途中を見せる ( 動く間隔をそろえる )
+	if (m_nSlowTime > 0 && !CManager::GetInstance()->IsSlow()) UpdateSlowComponent(m_fSlowStep);
+}
+//=========================================================
+// 時間を遅くしている間の、途中の見た目にする
+//=========================================================
+void CGameObject::UpdateSlowComponent(float fRate)
+{
+	if (m_isDeath || !m_isActive) return;
+
+	// 本当のヒットストップ中は止めたままにする
+	if (m_isHitStop && !m_isSlowSkip) return;
+
+	for (size_t nCnt = 0; nCnt < m_vecComponents.size(); nCnt++)
+	{
+		if (m_vecComponents[nCnt])
+		{
+			m_vecComponents[nCnt]->UpdateSlow(fRate);
+		}
+	}
+}
+//=========================================================
+// このオブジェクトだけ、少しの間ゆっくり動かす
+//=========================================================
+void CGameObject::SetSlow(int nFrame, float fRate)
+{
+	m_nSlowTime = nFrame;
+	m_fSlowRate = std::clamp(fRate, 0.0f, 1.0f);
+	m_fSlowStep = 0.0f;
 }
 //=========================================================
 // コンポーネントの描画処理

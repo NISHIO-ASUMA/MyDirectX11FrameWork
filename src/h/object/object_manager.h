@@ -42,6 +42,12 @@ public:
 	/// <param name="nEnd">最後の描画番号 ( これを含まない )</param>
 	void Update(int nStart, int nEnd);
 
+	/// <summary>
+	/// 時間を遅くしている間に、エフェクトより前のオブジェクトを途中の見た目にする
+	/// </summary>
+	/// <param name="fRate">次の更新までの割合 ( 0 で今、1 で次 )</param>
+	void UpdateSlow(float fRate);
+
 	void Draw(void);
 
 	/// <summary>

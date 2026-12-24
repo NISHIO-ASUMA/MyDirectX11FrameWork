@@ -68,6 +68,7 @@ public:
 	void PreUpdate(void) override;
 	void Update(void) override;
 	void PostUpdate(void) override;
+	void UpdateSlow(float fRate) override;
 
 	/// <summary>
 	/// ˆÊ’u‚Ìİ’è

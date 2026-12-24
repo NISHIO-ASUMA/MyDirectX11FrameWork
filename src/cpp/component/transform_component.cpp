@@ -97,6 +97,14 @@ void CTransformComponent::PostUpdate(void)
 	RefreshMatrix();
 }
 //=========================================================
+// 時間を遅くしている間の、途中の見た目
+//=========================================================
+void CTransformComponent::UpdateSlow(float /*fRate*/)
+{
+	// 剛体やモーションが変えた分だけ計算し直す
+	RefreshMatrix();
+}
+//=========================================================
 // 位置の設定
 //=========================================================
 void CTransformComponent::SetPosition(const D3DXVECTOR3& pos, bool ResetVelocity)

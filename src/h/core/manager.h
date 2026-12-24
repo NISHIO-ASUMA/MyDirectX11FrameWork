@@ -68,6 +68,7 @@ public:
 	/// <param name="fRate">ŠÔ‚Ì‘¬‚³ ( 1 ‚Å•’ÊA0.2 ‚È‚ç5•ª‚Ì1 )</param>
 	/// <param name="nFadeFrame">I‚í‚è‚ÉA‚¾‚ñ‚¾‚ñ•’Ê‚Ì‘¬‚³‚Ö–ß‚·ŠÔ</param>
 	void StartSlow(int nFrame, float fRate, int nFadeFrame = 10);
+	bool IsSlow(void) const { return m_nSlowTime > 0; }	// ŠÔ‚ğ’x‚­‚µ‚Ä‚¢‚é‚©
 
 public:
 	static CManager* GetInstance(void);

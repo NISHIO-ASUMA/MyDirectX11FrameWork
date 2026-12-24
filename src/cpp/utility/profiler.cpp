@@ -38,13 +38,13 @@ CProfiler::CScope::~CScope()
 // コンストラクタ
 //=========================================================
 CProfiler::CProfiler() :
-m_sections{},
-m_dFrequency(1.0),
-m_dLastFrame(0.0),
-m_dFrameAverage(0.0),
-m_dFramePeak(0.0),
-m_dShowFramePeak(0.0),
-m_nPeakCounter(0)
+	m_sections{},
+	m_dFrequency(1.0),
+	m_dLastFrame(0.0),
+	m_dFrameAverage(0.0),
+	m_dFramePeak(0.0),
+	m_dShowFramePeak(0.0),
+	m_nPeakCounter(0)
 {
 	LARGE_INTEGER freq;
 	QueryPerformanceFrequency(&freq);

@@ -122,6 +122,20 @@ void CObjectManager::Update(int nStart, int nEnd)
 	RemoveDeathObject();
 }
 //=========================================================
+// 時間を遅くしている間の、途中の見た目にする
+//=========================================================
+void CObjectManager::UpdateSlow(float fRate)
+{
+	// エフェクトと UI は普通の速さで動いているので、何もしない
+	for (int nPriority = 0; nPriority < CGameObject::PRIORITY_EFFECT; nPriority++)
+	{
+		for (auto& pObject : m_ObjectList[nPriority])
+		{
+			if (pObject) pObject->UpdateSlowComponent(fRate);
+		}
+	}
+}
+//=========================================================
 // 描画処理
 //=========================================================
 void CObjectManager::Draw(void)

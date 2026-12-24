@@ -75,6 +75,8 @@ m_nCounter(0),
 m_nFrame(0),
 m_nBlendFrame(0),
 m_nBlendCounter(0),
+m_fPlaySpeed(1.0f),
+m_fSubFrame(0.0f),
 m_isLoop(true),
 m_isFinish(false),
 m_isPause(false)
@@ -133,27 +135,16 @@ void CMotionComponent::Update(void)
 
 	// 今のキーから姿勢を計算
 	std::vector<POSE>& pose = m_calcPose;
-	CalcPose(pose);
+	CalcBlendPose(pose);
 
-	// ブレンド中は開始時の姿勢から少しずつ近づける
-	if (m_nBlendFrame > 0 && m_blendFrom.size() == pose.size())
+	// ブレンドの時間を進める
+	if (m_nBlendFrame > 0 && m_blendFrom.size() == pose.size() && !m_isPause)
 	{
-		const float fRate = static_cast<float>(m_nBlendCounter) / m_nBlendFrame;
-
-		for (int nCnt = 0; nCnt < pose.size(); nCnt++)
+		m_nBlendCounter++;
+		if (m_nBlendCounter >= m_nBlendFrame)
 		{
-			pose[nCnt].pos = LerpPos(m_blendFrom[nCnt].pos, pose[nCnt].pos, fRate);
-			pose[nCnt].rot = LerpAngle(m_blendFrom[nCnt].rot, pose[nCnt].rot, fRate);
-		}
-
-		if (!m_isPause)
-		{
-			m_nBlendCounter++;
-			if (m_nBlendCounter >= m_nBlendFrame)
-			{
-				m_nBlendFrame = 0;
-				m_nBlendCounter = 0;
-			}
+			m_nBlendFrame = 0;
+			m_nBlendCounter = 0;
 		}
 	}
 
@@ -163,8 +154,49 @@ void CMotionComponent::Update(void)
 	// 入れ替えるだけにして、配列は作り直さない ( 古い姿勢は次の計算用になる )
 	m_pose.swap(m_calcPose);
 
-	// フレームを進める
-	if (!m_isPause) AdvanceFrame();
+	// 再生の速さの分だけ進める ( 1 に足りない分は次へ残す )
+	if (!m_isPause)
+	{
+		m_fSubFrame += m_fPlaySpeed;
+		while (m_fSubFrame >= 1.0f)
+		{
+			m_fSubFrame -= 1.0f;
+			AdvanceFrame();
+		}
+	}
+}
+//=========================================================
+// 時間を遅くしている間の、途中の見た目
+//=========================================================
+void CMotionComponent::UpdateSlow(float fRate)
+{
+	if (m_isPause || m_parts.empty() || m_pose.size() != m_parts.size()) return;
+
+	// 次の更新で見せる姿勢を先に計算して、今の姿勢との間を見せる ( 時間は進めない )
+	CalcBlendPose(m_slowPose);
+	for (size_t nCnt = 0; nCnt < m_slowPose.size(); nCnt++)
+	{
+		m_slowPose[nCnt].pos = LerpPos(m_pose[nCnt].pos, m_slowPose[nCnt].pos, fRate);
+		m_slowPose[nCnt].rot = LerpAngle(m_pose[nCnt].rot, m_slowPose[nCnt].rot, fRate);
+	}
+	ApplyPose(m_slowPose);
+}
+//=========================================================
+// ブレンドも入れた姿勢を計算
+//=========================================================
+void CMotionComponent::CalcBlendPose(std::vector<POSE>& outPose) const
+{
+	CalcPose(outPose);
+
+	// ブレンド中は開始時の姿勢から少しずつ近づける
+	if (m_nBlendFrame <= 0 || m_blendFrom.size() != outPose.size()) return;
+
+	const float fRate = static_cast<float>(m_nBlendCounter) / m_nBlendFrame;
+	for (size_t nCnt = 0; nCnt < outPose.size(); nCnt++)
+	{
+		outPose[nCnt].pos = LerpPos(m_blendFrom[nCnt].pos, outPose[nCnt].pos, fRate);
+		outPose[nCnt].rot = LerpAngle(m_blendFrom[nCnt].rot, outPose[nCnt].rot, fRate);
+	}
 }
 //=========================================================
 // モーションの切り替え
@@ -197,6 +229,8 @@ void CMotionComponent::SetMotion(int nType, int nBlendFrame, bool isRestart)
 	m_nCounter = 0;
 	m_nFrame = 0;
 	m_nBlendCounter = 0;
+	m_fPlaySpeed = 1.0f;
+	m_fSubFrame = 0.0f;
 	m_isFinish = false;
 	m_isLoop = pFile->Data.Motions[nType].isLoop;
 }
@@ -327,7 +361,7 @@ void CMotionComponent::CalcPose(std::vector<POSE>& outPose) const
 
 	const CMotionLoad::KEY_INFO& now = motion.aKeyInfo[m_nKey];
 	const CMotionLoad::KEY_INFO& next = motion.aKeyInfo[nNextKey];
-	const float fRate = static_cast<float>(m_nCounter) / now.nFrame;
+	const float fRate = (std::min)((m_nCounter + m_fSubFrame) / now.nFrame, 1.0f);
 
 	for (size_t nCnt = 0; nCnt < outPose.size() && nCnt < now.aKey.size() && nCnt < next.aKey.size(); nCnt++)
 	{

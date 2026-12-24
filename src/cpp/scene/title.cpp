@@ -25,6 +25,7 @@
 #include "scene/fade.h"
 #include "scene/load_list.h"
 #include "scene/test.h"
+#include "scene/game.h"
 
 //*********************************************************
 // íËêîñºëOãÛä‘êÈåæ
@@ -110,7 +111,7 @@ void CTitle::Update(void)
 	CInputKeyboard* pKeyboard = CManager::GetInstance()->GetInputKeyboard();
 	if (pKeyboard && pKeyboard->GetTrigger(DIK_F2))
 	{
-		CManager::GetInstance()->GetFade()->SetFade(std::make_unique<CTest>());
+		CManager::GetInstance()->GetFade()->SetFade(std::make_unique<CGame>());
 	}
 }
 //=========================================================
@@ -193,17 +194,17 @@ void CTitle::CreateButton(void)
 	desc.textTexName = TITLEINFO::StartTex;
 	desc.nSlideDelay = TITLEINFO::ButtonDelay;
 	m_menu.Add(TITLEINFO::ButtonPos, desc, []()
-	{
-		CManager::GetInstance()->GetFade()->SetFade(std::make_unique<CBattlePreparation>());
-	});
+		{
+			CManager::GetInstance()->GetFade()->SetFade(std::make_unique<CBattlePreparation>());
+		});
 
 	// èIÇÌÇÈ
 	desc.textTexName = TITLEINFO::ExitTex;
 	desc.nSlideDelay = TITLEINFO::ButtonDelay + TITLEINFO::ButtonDelayAdd;
 	m_menu.Add(TITLEINFO::ButtonPos + D3DXVECTOR3(0.0f, TITLEINFO::ButtonSpace, 0.0f), desc, []()
-	{
-		PostQuitMessage(0);
-	});
+		{
+			PostQuitMessage(0);
+		});
 }
 //=========================================================
 // ï`âÊèàóù

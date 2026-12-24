@@ -66,6 +66,7 @@ public:
 	void UpdateComponent(void);
 	void PostUpdateComponent(void);
 	void DrawComponent(void);
+	void UpdateSlowComponent(float fRate);	// 時間を遅くしている間の、途中の見た目にする ( 次の更新までの割合 )
 
 	// 当たり判定の通知を全コンポーネントへ流す
 	void NotifyCollisionEnter(CGameObject* pOther);
@@ -81,6 +82,14 @@ public:
 	bool IsActive(void) const { return m_isActive; }			// 更新するか
 	void SetHitStop(int nFrame) { m_nHitStop = (std::max)(m_nHitStop, nFrame); }	// 少しの間止める ( 次のフレームから。描画はする )
 	bool IsHitStop(void) const { return m_isHitStop; }			// ヒットストップ中か
+
+	/// <summary>
+	/// このオブジェクトだけ、少しの間ゆっくり動かす ( 世界全体が遅い間は数えない )
+	/// </summary>
+	/// <param name="nFrame">遅くする時間 ( フレーム数 )</param>
+	/// <param name="fRate">時間の速さ ( 1 で普通 )</param>
+	void SetSlow(int nFrame, float fRate);
+
 	PRIORITY GetPriority(void) const { return m_priority; }		// 描画番号の取得
 	void SetViewNo(int nViewNo) { m_nViewNo = nViewNo; }		// どの画面に描くか ( 0 は普通の画面 / 1 以上は CModelViewComponent の番号 )
 	int GetViewNo(void) const { return m_nViewNo; }				// どの画面に描くかの取得
@@ -211,5 +220,9 @@ private:
 	bool m_isActive;		// 更新するか
 	int m_nHitStop;			// 止める残りのフレーム数
 	bool m_isHitStop;		// このフレームは止まっているか
+	int m_nSlowTime;		// ゆっくり動かす残りの時間
+	float m_fSlowRate;		// ゆっくり動かす時の時間の速さ
+	float m_fSlowStep;		// たまった時間 ( 1 になったら1回動かす )
+	bool m_isSlowSkip;		// ゆっくりにしていて、このフレームは動かさないか
 	int m_nViewNo;			// どの画面に描くか
 };

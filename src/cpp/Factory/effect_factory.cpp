@@ -11,6 +11,7 @@
 #include "Factory/effect_factory.h"
 #include "Factory/object_3d_factory.h"
 #include "Factory/object_x_factory.h"
+#include "Factory/mesh_factory.h"
 
 #include "component/billboard_component.h"
 #include "component/billboard_anim_component.h"
@@ -20,16 +21,15 @@
 #include "component/particle_emitter_component.h"
 #include "component/gpu_particle_emitter_component.h"
 #include "component/transform_component.h"
-#include "object/object_manager.h"
 #include "component/character_glow_component.h"
 #include "component/afterimage_component.h"
 #include "component/mesh_field_component.h"
 #include "component/mesh_ring_component.h"
-#include "Factory/mesh_factory.h"
 #include "component/trail_component.h"
 #include "component/motion_component.h"
 #include "core/manager.h"
 #include "core/camera.h"
+#include "object/object_manager.h"
 #include "scene/load_list.h"
 
 //*********************************************************
@@ -37,6 +37,26 @@
 //*********************************************************
 namespace
 {
+	constexpr float HeavyPower = 1.5f;		// 斬撃の強さがこれ以上なら、重い攻撃の演出にする
+	constexpr float HeavyCrossAngle = 1.2f;	// 重い攻撃の、2本目の線の傾き
+	constexpr int HeavyShakeLife = 24;		// 重い攻撃で揺れる時間
+
+	// ワールドの向きを、画面の上の角度にする
+	float CalcScreenAngle(const D3DXVECTOR3& dir)
+	{
+		CCamera* pCamera = CManager::GetInstance()->GetCamera();
+		if (pCamera == nullptr) return 0.0f;
+
+		D3DXVECTOR3 front = pCamera->GetPosR() - pCamera->GetPosV();
+		const D3DXVECTOR3 worldUp(0.0f, 1.0f, 0.0f);
+		D3DXVECTOR3 right, up;
+		D3DXVec3Normalize(&front, &front);
+		D3DXVec3Cross(&right, &worldUp, &front);
+		D3DXVec3Normalize(&right, &right);
+		D3DXVec3Cross(&up, &front, &right);
+		return atan2f(D3DXVec3Dot(&dir, &up), D3DXVec3Dot(&dir, &right));
+	}
+
 	// 0か
 	bool IsZero(const D3DXVECTOR3& v) { return v.x == 0.0f && v.y == 0.0f && v.z == 0.0f; }
 
@@ -632,6 +652,32 @@ CTrailComponent* EffectFactory::StartSwordTrail(CGameObject* pTarget, int nPartI
 	return pTrail;
 }
 //=========================================================
+// 大きい斬撃の軌跡を出す
+//=========================================================
+void EffectFactory::StartSlashTrail(CGameObject* pTarget, int nPartIdx, const D3DXVECTOR3& base, const D3DXVECTOR3& tip, int nFrame, float fPower)
+{
+	// 強いほど、刃の外へ長く伸ばす
+	SlashDesc desc;
+	desc.fTipScale = 1.0f + (desc.fTipScale - 1.0f) * fPower;
+	desc.band.fIntensity *= 0.7f + 0.3f * fPower;
+	desc.core.fIntensity *= 0.7f + 0.3f * fPower;
+
+	StartSlashTrail(pTarget, nPartIdx, base, tip, nFrame, desc);
+}
+//=========================================================
+// 大きい斬撃の軌跡を出す
+//=========================================================
+void EffectFactory::StartSlashTrail(CGameObject* pTarget, int nPartIdx, const D3DXVECTOR3& base, const D3DXVECTOR3& tip, int nFrame, const SlashDesc& desc)
+{
+	// 刃の先を外へ伸ばして、そこから内側へ帯と芯の幅を取る
+	const D3DXVECTOR3 bigTip = base + (tip - base) * desc.fTipScale;
+	const D3DXVECTOR3 bandBase = bigTip + (base - bigTip) * desc.fBandWidth;
+	const D3DXVECTOR3 coreBase = bigTip + (base - bigTip) * desc.fCoreWidth;
+
+	StartSwordTrail(pTarget, nPartIdx, bandBase, bigTip, nFrame, desc.band);
+	StartSwordTrail(pTarget, nPartIdx, coreBase, bigTip, nFrame, desc.core);
+}
+//=========================================================
 // 地面へのたたきつけ
 //=========================================================
 void EffectFactory::CreateGroundSlam(const D3DXVECTOR3& pos, float fPower)
@@ -754,18 +800,7 @@ void EffectFactory::CreateHitEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& d
 void EffectFactory::CreateHitEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& dir, CGameObject* pTarget, const HitDesc& desc)
 {
 	// 刃の動いた向きを画面の上の角度にする
-	float fAngle = 0.0f;
-	if (CCamera* pCamera = CManager::GetInstance()->GetCamera())
-	{
-		D3DXVECTOR3 front = pCamera->GetPosR() - pCamera->GetPosV();
-		const D3DXVECTOR3 worldUp(0.0f, 1.0f, 0.0f);
-		D3DXVECTOR3 right, up;
-		D3DXVec3Normalize(&front, &front);
-		D3DXVec3Cross(&right, &worldUp, &front);
-		D3DXVec3Normalize(&right, &right);
-		D3DXVec3Cross(&up, &front, &right);
-		fAngle = atan2f(D3DXVec3Dot(&dir, &up), D3DXVec3Dot(&dir, &right));
-	}
+	const float fAngle = CalcScreenAngle(dir);
 
 	// 斬った線と中心の光
 	FlashDesc flash;
@@ -794,8 +829,8 @@ void EffectFactory::CreateHitEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& d
 		spark.fDrag = 0.05f;
 		spark.nLifeMin = 12;
 		spark.nLifeMax = 28;
-		spark.fSizeMin = 3.0f;
-		spark.fSizeMax = 7.0f;
+		spark.fSizeMin = 3.0f * desc.fSparkSize;
+		spark.fSizeMax = 7.0f * desc.fSparkSize;
 		spark.startCol = D3DXCOLOR(1.0f, 0.95f, 0.8f, 1.0f);
 		spark.endCol = D3DXCOLOR(desc.col.r, desc.col.g, desc.col.b, 0.0f);
 		spark.pTexName = "Effect/effect_glow.png";
@@ -817,8 +852,8 @@ void EffectFactory::CreateHitEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& d
 		scatter.fDrag = 0.04f;
 		scatter.nLifeMin = 25;
 		scatter.nLifeMax = 50;
-		scatter.fSizeMin = 2.0f;
-		scatter.fSizeMax = 4.5f;
+		scatter.fSizeMin = 2.0f * desc.fSparkSize;
+		scatter.fSizeMax = 4.5f * desc.fSparkSize;
 		scatter.startCol = D3DXCOLOR(1.0f, 0.85f, 0.5f, 1.0f);
 		scatter.endCol = D3DXCOLOR(desc.col.r, desc.col.g * 0.5f, desc.col.b * 0.5f, 0.0f);
 		scatter.ease = Tween::EASE_IN_QUAD;
@@ -831,6 +866,76 @@ void EffectFactory::CreateHitEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& d
 
 	// 小さく揺らす
 	if (desc.fShake > 0.0f) CreateCameraShake(desc.fShake, 10);
+}
+//=========================================================
+// 大きい斬撃が当たった時のエフェクトを出す
+//=========================================================
+void EffectFactory::CreateSlashHitEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& dir, CGameObject* pTarget, float fPower)
+{
+	SlashHitDesc desc;
+	desc.hit.fLineLength *= fPower;
+	desc.hit.fLineWidth *= fPower;
+	desc.hit.fFlareSize *= fPower;
+	desc.hit.nSpark = static_cast<int>(desc.hit.nSpark * fPower);
+	desc.hit.nScatter = static_cast<int>(desc.hit.nScatter * fPower);
+	desc.shake.fPower *= fPower;
+
+	// 重い攻撃は、線を十字にして、長めに揺らす
+	desc.isHeavy = fPower >= HeavyPower;
+	if (desc.isHeavy)
+	{
+		desc.fCrossAngle = HeavyCrossAngle;
+		desc.shake.nLife = HeavyShakeLife;
+	}
+
+	CreateSlashHitEffect(pos, dir, pTarget, desc);
+}
+//=========================================================
+// 大きい斬撃が当たった時のエフェクトを出す
+//=========================================================
+void EffectFactory::CreateSlashHitEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& dir, CGameObject* pTarget, const SlashHitDesc& desc)
+{
+	// 斬った線・火花・相手の光
+	CreateHitEffect(pos, dir, pTarget, desc.hit);
+
+	// 白くて細い線を重ねて、鋭く見せる ( 色の線より早く消す )
+	FlashDesc white;
+	white.col = D3DXCOLOR(1.0f, 0.95f, 0.85f, 1.0f);
+	white.nLife = (std::max)(desc.hit.nLife * 2 / 3, 1);
+	white.fLineWidth = desc.hit.fLineWidth * desc.fWhiteWidth;
+	white.fFlareSize = 1.0f;	// 中心の光は見せない
+	white.fAngle = CalcScreenAngle(dir);
+	white.isVertical = false;
+	if (desc.fWhiteLength > 0.0f)
+	{
+		white.fLineLength = desc.hit.fLineLength * desc.fWhiteLength;
+		CreateWarningFlash(pos, white);
+	}
+
+	// 2本目の線
+	if (desc.fCrossAngle != 0.0f)
+	{
+		white.fLineLength = desc.hit.fLineLength;
+		white.fAngle += desc.fCrossAngle;
+		CreateWarningFlash(pos, white);
+	}
+
+	CreateCameraShake(desc.shake);
+
+	if (!desc.isHeavy) return;
+
+	// 画面を流して、スピードラインを出す
+	CreateScreenBlur(pos, desc.blur);
+	CreateScreenEffect(pos, desc.screen);
+
+	// 当たった所の真下から、地面を揺らして衝撃波を広げる
+	D3DXVECTOR3 groundPos = pos;
+	CMeshFieldComponent* pField = CMeshFieldComponent::FindField(pos);
+	if (pField && pField->GetBaseHeightAt(pos, groundPos.y))
+	{
+		CreateGroundWave(groundPos, desc.wave);
+		CreateShockwave(groundPos, desc.shockwave);
+	}
 }
 //=========================================================
 // 画面の色を変えて、スピードラインを出す
@@ -924,6 +1029,55 @@ CGameObject* EffectFactory::CreateSlideDust(CGameObject* pTarget, int nFrame)
 	return pDust;
 }
 //=========================================================
+// 風をまとわせる
+//=========================================================
+CWindComponent* EffectFactory::CreateWind(CGameObject* pTarget, const D3DXCOLOR& col)
+{
+	WindDesc desc;
+	desc.wind.col = col;
+
+	return CreateWind(pTarget, desc);
+}
+//=========================================================
+// 風をまとわせる ( 細かく設定する )
+//=========================================================
+CWindComponent* EffectFactory::CreateWind(CGameObject* pTarget, const WindDesc& desc)
+{
+	CTransformComponent* pTargetTransform = nullptr;
+	if (pTarget == nullptr || !pTarget->TryGetComponent(pTargetTransform)) return nullptr;
+
+	// 頂点はワールドの位置なので原点に置く
+	CGameObject* pObject = CObjectManager::GetInstance()->CreateObject(CGameObject::PRIORITY_EFFECT);
+	if (pObject == nullptr) return nullptr;
+
+	if (pObject->AddComponent<CTransformComponent>(VECTOR3_NULL) == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	// 両面見える加算の帯
+	Mesh::Desc mesh;
+	mesh.texName = desc.pTexName ? desc.pTexName : "";
+	mesh.face = Mesh::FACE_BOTH;
+	mesh.blend = desc.blend;
+	mesh.depth = CRenderer::DEPTH_NOWRITE;
+	mesh.isGlow = true;
+	mesh.isVertexColor = true;
+	mesh.fIntensity = desc.fIntensity;
+
+	CWindComponent* pWind = pObject->AddComponent<CWindComponent>(desc.wind, mesh);
+	if (pWind == nullptr)
+	{
+		pObject->SetDeath();
+		return nullptr;
+	}
+
+	pWind->SetTarget(pTargetTransform);
+
+	return pWind;
+}
+//=========================================================
 // パリィで弾いた時のエフェクトを出す
 //=========================================================
 void EffectFactory::CreateParryEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& dir, CGameObject* pPlayer, CGameObject* pEnemy,
@@ -934,6 +1088,15 @@ void EffectFactory::CreateParryEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3&
 
 	// カメラの振動 ( 時間を遅くしている間も普通の速さで揺れる )
 	if (desc.isShake) CreateCameraShake(desc.shake);
+
+	// 弾いた所の真下から、地面を揺らして衝撃波を広げる
+	D3DXVECTOR3 groundPos = pos;
+	CMeshFieldComponent* pField = CMeshFieldComponent::FindField(pos);
+	if (pField && pField->GetBaseHeightAt(pos, groundPos.y))
+	{
+		if (desc.isWave) CreateGroundWave(groundPos, desc.wave);
+		if (desc.isShockwave) CreateShockwave(groundPos, desc.shockwave);
+	}
 
 	// 弾いた所を中心に、一瞬だけ画面を流す
 	if (desc.blur.nLife > 0) CreateScreenBlur(pos, desc.blur);
@@ -960,6 +1123,35 @@ void EffectFactory::CreateParryEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3&
 	CreateSlideDust(pEnemy, desc.nDustFrame);
 }
 //=========================================================
+// ジャスト回避のエフェクト
+//=========================================================
+void EffectFactory::CreateJustDodgeEffect(CGameObject* pPlayer, CGameObject* pEnemy, const JustDodgeDesc& desc)
+{
+	CTransformComponent* pTransform = nullptr;
+	if (pPlayer == nullptr || !pPlayer->TryGetComponent(pTransform)) return;
+
+	const D3DXVECTOR3 pos = pTransform->GetWorldPos() + desc.flashOffset;
+
+	// 画面の幅いっぱいに走る、青白い横の光
+	FlashDesc flash;
+	flash.col = desc.flashCol;
+	flash.coreCol = D3DXCOLOR(0.85f, 0.92f, 1.0f, 1.0f);
+	flash.nLife = desc.nFlashLife;
+	flash.fLineWidth = desc.fFlashWidth;
+	flash.fFlareSize = desc.fFlareSize;
+	flash.isVertical = false;
+	CreateWarningFlash(pos, flash);
+
+	// 画面を灰色っぽく暗くして、だんだん戻す
+	CreateScreenEffect(pos, desc.screen);
+
+	// 体から出た光の粒が、避けた跡に残る
+	if (desc.nBodyFrame > 0) CreateBodySpark(pPlayer, desc.nBodyFrame, desc.bodyCol);
+
+	// 世界の速さが戻った後も、敵だけ少し遅くする
+	if (pEnemy && desc.nEnemySlow > 0) pEnemy->SetSlow(desc.nEnemySlow, desc.fEnemyRate);
+}
+//=========================================================
 // エフェクトで使うテクスチャを読み込みリストに書く
 //=========================================================
 void EffectFactory::SetupLoad(CLoadList& list)
@@ -968,7 +1160,8 @@ void EffectFactory::SetupLoad(CLoadList& list)
 	list.AddTexture(FlareTex);
 	list.AddTexture("Effect/effect_glow.png");
 
-	// 軌跡と衝撃波は、設定の最初の値に入っている物を使う
+	// 軌跡・衝撃波・風は、設定の最初の値に入っている物を使う
 	list.AddTexture(TrailDesc().pTexName);
 	list.AddTexture(ShockwaveDesc().pTexName);
+	list.AddTexture(WindDesc().pTexName);
 }

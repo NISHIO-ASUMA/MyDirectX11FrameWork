@@ -17,6 +17,7 @@
 #include "object/game_object.h"
 #include "component/character_component.h"
 #include "component/motion_component.h"
+#include "core/manager.h"
 #include "Factory/effect_factory.h"
 
 //*********************************************************
@@ -45,6 +46,7 @@ m_desc(desc),
 m_pCharacter(nullptr),
 m_pMotion(nullptr),
 m_dir(VECTOR3_NULL),
+m_isJust(false),
 m_nTime(-1),
 m_nCool(0)
 {
@@ -81,6 +83,8 @@ void CDodgeComponent::Uninit(void)
 {
 	m_pCharacter = nullptr;
 	m_pMotion = nullptr;
+	m_onCheckJust = nullptr;
+	m_onJust = nullptr;
 }
 //=========================================================
 // 更新処理
@@ -93,6 +97,16 @@ void CDodgeComponent::Update(void)
 	{
 		if (m_nCool > 0) m_nCool--;
 		return;
+	}
+
+	// 世界の時間を遅くする ( ジャスト回避の時は長く )
+	if (m_isJust)
+	{
+		if (m_nTime == m_desc.nJustSlowStart) CManager::GetInstance()->StartSlow(m_desc.nJustSlowFrame, m_desc.fJustSlowRate, m_desc.nJustSlowFade);
+	}
+	else if (m_desc.nSlowFrame > 0 && m_nTime == m_desc.nSlowStart)
+	{
+		CManager::GetInstance()->StartSlow(m_desc.nSlowFrame, m_desc.fSlowRate, m_desc.nSlowFade);
 	}
 
 	// 今のフレームで進む分を速さにする ( 動き終わったら止まる )
@@ -132,6 +146,10 @@ bool CDodgeComponent::Start(const D3DXVECTOR3& dir)
 	m_pCharacter->SetAngle(atan2f(-m_dir.x, -m_dir.z), true);
 	m_nTime = 0;
 
+	// 敵の攻撃に合わせて避けたら、ジャスト回避
+	m_isJust = m_onCheckJust && m_onCheckJust();
+	if (m_isJust && m_onJust) m_onJust();
+
 	// モーション
 	if (m_pMotion && m_desc.nMotion >= 0 && m_desc.nMotion < m_pMotion->GetMotionCount())
 	{
@@ -152,5 +170,8 @@ bool CDodgeComponent::Start(const D3DXVECTOR3& dir)
 //=========================================================
 bool CDodgeComponent::IsInvincible(void) const
 {
+	// ジャスト回避の間はずっと当たらない
+	if (IsJust()) return true;
+
 	return IsDodge() && m_nTime >= m_desc.nInvincibleStart && m_nTime < m_desc.nInvincibleStart + m_desc.nInvincibleFrame;
 }

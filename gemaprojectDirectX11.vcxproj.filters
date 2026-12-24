@@ -225,6 +225,12 @@
     <ClCompile Include="src\cpp\component\trail_component.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="src\cpp\component\wind_component.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="src\cpp\component\combo_component.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="src\cpp\camera\camera_mouse_system.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
@@ -280,6 +286,9 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="src\cpp\component\enemy_attack_component.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="src\cpp\component\enemy_move_component.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="src\cpp\component\parry_component.cpp">
@@ -515,6 +524,12 @@
     <ClInclude Include="src\h\component\trail_component.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="src\h\component\wind_component.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="src\h\component\combo_component.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="src\h\camera\camera_mouse_system.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -570,6 +585,9 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="src\h\component\enemy_attack_component.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="src\h\component\enemy_move_component.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="src\h\component\parry_component.h">

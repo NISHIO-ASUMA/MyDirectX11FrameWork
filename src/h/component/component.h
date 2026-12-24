@@ -51,6 +51,12 @@ public:
 	virtual void PostUpdate(void) {};
 	virtual void Draw(void) {};
 
+	/// <summary>
+	/// 時間を遅くしていて動かさないフレームに、次の更新までの途中の見た目にする ( 見た目だけ。中の時間は進めない )
+	/// </summary>
+	/// <param name="fRate">次の更新までの割合 ( 0 で今、1 で次 )</param>
+	virtual void UpdateSlow(float /*fRate*/) {}
+
 	// 当たり判定の通知 ( 必要なコンポーネントだけ上書きする )
 	virtual void OnCollisionEnter(CGameObject* /*pOther*/) {}	// 触れ始めた
 	virtual void OnCollisionStay(CGameObject* /*pOther*/) {}	// 触れ続けている

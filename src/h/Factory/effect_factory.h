@@ -24,6 +24,7 @@
 #include "component/screen_effect_component.h"
 #include "component/mesh_config.h"
 #include "component/shockwave_component.h"
+#include "component/wind_component.h"
 #include "camera/camera_shake_system.h"
 
 //*********************************************************
@@ -50,6 +51,45 @@ namespace EffectFactory
 		CRenderer::BLEND blend = CRenderer::BLEND_ADD;			// ブレンド
 		float fIntensity = 1.5f;								// 明るさの倍率
 		bool isDeathOnEnd = true;								// 消え終わったらオブジェクトも消すか
+	};
+
+	//*************************
+	// 大きい斬撃の軌跡の設定 ( 太い光の帯 + 先の方の細くて白い芯 )
+	//*************************
+	struct SlashDesc
+	{
+		TrailDesc band;				// 太い帯
+		TrailDesc core;				// 白い芯
+		float fTipScale = 1.5f;		// 刃の先より外へ伸ばす倍率 ( 1 で刃と同じ長さ )
+		float fBandWidth = 0.8f;	// 帯の幅 ( 伸ばした刃の長さを1とした割合 )
+		float fCoreWidth = 0.12f;	// 芯の幅
+
+		// 最初の値
+		SlashDesc()
+		{
+			band.trail.nDiv = 8;
+			band.trail.headCol = D3DXCOLOR(0.45f, 0.78f, 1.0f, 1.0f);
+			band.trail.tailCol = D3DXCOLOR(0.15f, 0.35f, 1.0f, 0.0f);
+			band.trail.fTailWidth = 0.45f;
+			band.fIntensity = 1.8f;
+
+			core.trail.nDiv = 8;
+			core.trail.headCol = D3DXCOLOR(1.0f, 1.0f, 1.0f, 1.0f);
+			core.trail.tailCol = D3DXCOLOR(0.7f, 0.9f, 1.0f, 0.2f);
+			core.trail.fTailWidth = 0.3f;
+			core.fIntensity = 2.6f;
+		}
+	};
+
+	//*************************
+	// 風の設定
+	//*************************
+	struct WindDesc
+	{
+		CWindComponent::Desc wind;								// 出し方・場所・線の形・色
+		const char* pTexName = "Effect/effect_streak.png";		// テクスチャ ( 両端が細くなる線 )
+		CRenderer::BLEND blend = CRenderer::BLEND_ADD;			// ブレンド
+		float fIntensity = 1.2f;								// 明るさの倍率
 	};
 
 	//*************************
@@ -80,11 +120,79 @@ namespace EffectFactory
 		int nSpark = 60;										// 刃の向きへ飛ぶ火花の数 ( 0 で無し )
 		float fSparkSpeed = 7.0f;								// 火花の速さ
 		float fSparkSpread = 0.7f;								// 火花の広がり ( ラジアン )
+		float fSparkSize = 1.0f;								// 火花の大きさの倍率
 		int nScatter = 50;										// まわりへ散る軽い火花の数 ( 0 で無し )
 		float fScatterSpeed = 3.0f;								// 軽い火花の速さ
 		int nGlowFrame = 6;										// 相手が光る時間 ( 0 で無し )
 		D3DXCOLOR glowCol = D3DXCOLOR(1.0f, 0.8f, 0.6f, 1.0f);	// 相手の光の色
 		float fShake = 0.8f;									// カメラの揺れ ( 0 で無し )
+	};
+
+	//*************************
+	// 大きい斬撃が当たった時の設定 ( ヒットエフェクト + 白い線 + 揺れ。重い攻撃はブラーなども足す )
+	//*************************
+	struct SlashHitDesc
+	{
+		HitDesc hit;						// 斬った線・火花・相手の光
+
+		float fWhiteLength = 1.5f;			// 重ねる白くて細い線の長さ ( 斬った線の長さの倍率。0 で無し )
+		float fWhiteWidth = 0.35f;			// 白い線の太さ ( 斬った線の太さの倍率 )
+		float fCrossAngle = 0.0f;			// 2本目の線の傾き ( ラジアン。0 で無し )
+
+		CCameraShakeSystem::Desc shake;		// カメラの揺れ
+
+		bool isHeavy = false;				// 重い攻撃か ( true で、下のブラー・スピードライン・地面の衝撃波も出す )
+		CBlurComponent::Desc blur;			// ブラー ( 中心は当たった位置 )
+		CScreenEffectComponent::Desc screen;	// スピードライン
+		Mesh::WaveParam wave;				// 地面の揺れ
+		ShockwaveDesc shockwave;			// 地面の衝撃波
+
+		// 最初の値
+		SlashHitDesc()
+		{
+			hit.fLineLength = 1100.0f;
+			hit.fLineWidth = 80.0f;
+			hit.fFlareSize = 330.0f;
+			hit.nLife = 14;
+			hit.nSpark = 110;
+			hit.fSparkSpeed = 10.0f;
+			hit.fSparkSpread = 0.8f;
+			hit.fSparkSize = 1.3f;
+			hit.nScatter = 80;
+			hit.fScatterSpeed = 4.5f;
+			hit.nGlowFrame = 9;
+			hit.fShake = 0.0f;	// 揺れは下の設定でまとめて決める
+
+			shake.fPower = 3.0f;
+			shake.nLife = 14;
+			shake.fSpeed = 1.9f;
+			shake.fHorizontal = 0.9f;
+
+			blur.fAlpha = 0.8f;
+			blur.fScale = 1.04f;
+			blur.nLife = 26;
+			blur.nFadeIn = 1;
+			blur.nFadeOut = 20;
+			blur.isUseWorldPos = true;
+
+			// 色は変えないで、線だけ出す ( 色まで変えるのはパリィだけ )
+			screen.param.fColorRate = 0.0f;
+			screen.param.fLineRate = 0.3f;
+			screen.param.lineCol = D3DXCOLOR(1.0f, 0.88f, 0.65f, 1.0f);
+
+			wave.fHeight = 5.0f;
+			wave.fSpeed = 7.0f;
+			wave.fWaveLength = 55.0f;
+			wave.nNumWave = 2;
+			wave.nLife = 40;
+
+			shockwave.wave.fStartRadius = 15.0f;
+			shockwave.wave.fEndRadius = 190.0f;
+			shockwave.wave.fStartWidth = 32.0f;
+			shockwave.wave.fEndWidth = 4.0f;
+			shockwave.wave.nLife = 28;
+			shockwave.wave.col = D3DXCOLOR(1.0f, 0.85f, 0.6f, 0.8f);
+		}
 	};
 
 	//*************************
@@ -112,6 +220,12 @@ namespace EffectFactory
 		bool isShake = true;										// カメラを振動させるか
 		CCameraShakeSystem::Desc shake;								// 振動の設定
 
+		bool isWave = true;											// 地面のメッシュを揺らすか
+		Mesh::WaveParam wave;										// 揺れの設定
+
+		bool isShockwave = true;									// 地面に衝撃波を広げるか
+		ShockwaveDesc shockwave;									// 衝撃波の設定
+
 		bool isScreen = true;										// 画面の色を変えて、スピードラインを出すか
 		CScreenEffectComponent::Desc screen;						// 画面の色とスピードラインの設定
 
@@ -136,6 +250,22 @@ namespace EffectFactory
 			shake.fVertical = 1.0f;
 			shake.ease = Tween::EASE_LINEAR;	// 同じ割合で弱くする ( 強い揺れが長めに残る )
 
+			// 地面の揺れは、低くて細かい波を短く広げる
+			wave.fHeight = 6.0f;
+			wave.fSpeed = 7.0f;
+			wave.fWaveLength = 55.0f;
+			wave.nNumWave = 2;
+			wave.nLife = 40;
+
+			// 衝撃波は軽め ( 細くて、すぐ消える )
+			shockwave.wave.fStartRadius = 15.0f;
+			shockwave.wave.fEndRadius = 160.0f;
+			shockwave.wave.fStartWidth = 26.0f;
+			shockwave.wave.fEndWidth = 4.0f;
+			shockwave.wave.nLife = 28;
+			shockwave.wave.col = D3DXCOLOR(1.0f, 0.88f, 0.6f, 0.7f);
+			shockwave.fIntensity = 1.2f;
+
 			// すぐ強くなって、だんだん消える
 			blur.fAlpha = 0.86f;
 			blur.fScale = 1.04f;
@@ -143,6 +273,40 @@ namespace EffectFactory
 			blur.nFadeIn = 1;
 			blur.nFadeOut = 38;
 			blur.isUseWorldPos = true;
+		}
+	};
+
+	//*************************
+	// ジャスト回避のエフェクトの設定 ( 時間は全部フレーム数 )
+	//*************************
+	struct JustDodgeDesc
+	{
+		D3DXCOLOR flashCol = D3DXCOLOR(0.3f, 0.5f, 1.0f, 1.0f);		// 横に走る光の色
+		int nFlashLife = 26;										// 光の出ている時間
+		float fFlashWidth = 80.0f;									// 光の太さ
+		float fFlareSize = 300.0f;									// 中心の光の大きさ
+		D3DXVECTOR3 flashOffset = D3DXVECTOR3(0.0f, 45.0f, 0.0f);	// 光を出す場所 ( 足元から )
+
+		int nBodyFrame = 36;										// 体から光の粒を出す時間 ( 0 で無し )
+		D3DXCOLOR bodyCol = D3DXCOLOR(0.45f, 0.65f, 1.0f, 1.0f);	// 光の粒の色
+
+		CScreenEffectComponent::Desc screen;						// 画面の色 ( 灰色っぽく暗くする )
+
+		int nEnemySlow = 24;										// 世界の速さが戻った後に、敵だけ遅い時間 ( 0 で無し )
+		float fEnemyRate = 0.35f;									// その時の敵の速さ
+
+		// 最初の値
+		JustDodgeDesc()
+		{
+			screen.param.fColorRate = 0.85f;
+			screen.param.tintCol = D3DXCOLOR(0.8f, 0.9f, 1.0f, 1.0f);
+			screen.param.fGray = 0.75f;
+			screen.param.fDark = 0.3f;
+			screen.param.fLineRate = 0.0f;
+			screen.nColorLife = 66;
+			screen.nColorFadeIn = 5;
+			screen.nColorFadeOut = 26;
+			screen.nLineLife = 1;
 		}
 	};
 
@@ -459,6 +623,38 @@ namespace EffectFactory
 		int nFrame, const TrailDesc& desc);
 
 	/// <summary>
+	/// 大きい斬撃の軌跡を出す ( 太い光の帯と白い芯を重ねる。途中で止める時は CTrailComponent::StopAll )
+	/// </summary>
+	/// <param name="pTarget">キャラクター ( モーションがあればパーツから探す )</param>
+	/// <param name="nPartIdx">武器のパーツ番号 ( -1 で pTarget そのもの )</param>
+	/// <param name="base">刃の根元 ( パーツから見た位置 )</param>
+	/// <param name="tip">刃の先 ( パーツから見た位置 )</param>
+	/// <param name="nFrame">出す時間 ( フレーム数 )</param>
+	/// <param name="fPower">強さの倍率 ( 大きいほど、刃の外へ長く伸びて明るくなる )</param>
+	void StartSlashTrail(CGameObject* pTarget, int nPartIdx, const D3DXVECTOR3& base, const D3DXVECTOR3& tip, int nFrame, float fPower = 1.0f);
+
+	/// <summary>
+	/// 大きい斬撃の軌跡を出す
+	/// </summary>
+	/// <param name="desc">軌跡の設定</param>
+	void StartSlashTrail(CGameObject* pTarget, int nPartIdx, const D3DXVECTOR3& base, const D3DXVECTOR3& tip, int nFrame, const SlashDesc& desc);
+
+	/// <summary>
+	/// 大きい斬撃が当たった時のエフェクトを出す
+	/// </summary>
+	/// <param name="pos">当たった位置</param>
+	/// <param name="dir">刃の動いた向き</param>
+	/// <param name="pTarget">当たった相手 ( 光らせる。nullptr で光らせない )</param>
+	/// <param name="fPower">強さの倍率 ( 1.5 以上で重い攻撃になり、ブラーや衝撃波も出る )</param>
+	void CreateSlashHitEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& dir, CGameObject* pTarget, float fPower = 1.0f);
+
+	/// <summary>
+	/// 大きい斬撃が当たった時のエフェクトを出す
+	/// </summary>
+	/// <param name="desc">演出の設定</param>
+	void CreateSlashHitEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& dir, CGameObject* pTarget, const SlashHitDesc& desc);
+
+	/// <summary>
 	/// 攻撃が当たった時のエフェクトを出す
 	/// </summary>
 	/// <param name="pos">当たった位置</param>
@@ -531,6 +727,22 @@ namespace EffectFactory
 	CGameObject* CreateSlideDust(CGameObject* pTarget, int nFrame);
 
 	/// <summary>
+	/// 風をまとわせる ( 相手が速く動いている間だけ、体のまわりに風の線が流れる )
+	/// </summary>
+	/// <param name="pTarget">風をまとう相手 ( 先に消す時は SetTarget(nullptr) で外す )</param>
+	/// <param name="col">風の色</param>
+	/// <returns>風のコンポーネント ( SetEmit で出す・止めるを切り替える )</returns>
+	CWindComponent* CreateWind(CGameObject* pTarget, const D3DXCOLOR& col = D3DXCOLOR(0.82f, 0.94f, 1.0f, 0.75f));
+
+	/// <summary>
+	/// 風をまとわせる ( 細かく設定する )
+	/// </summary>
+	/// <param name="pTarget">風をまとう相手 ( 先に消す時は SetTarget(nullptr) で外す )</param>
+	/// <param name="desc">風の設定</param>
+	/// <returns>風のコンポーネント ( SetEmit で出す・止めるを切り替える )</returns>
+	CWindComponent* CreateWind(CGameObject* pTarget, const WindDesc& desc);
+
+	/// <summary>
 	/// パリィで弾いた時のエフェクトを出す ( 火花 + ブラー + 体の光 + 残像 + 足元の土ぼこり + 画面の色 + スピードライン + スローモーション )
 	/// </summary>
 	/// <param name="pos">弾いた位置</param>
@@ -540,6 +752,14 @@ namespace EffectFactory
 	/// <param name="desc">パリィのエフェクトの設定</param>
 	void CreateParryEffect(const D3DXVECTOR3& pos, const D3DXVECTOR3& dir, CGameObject* pPlayer, CGameObject* pEnemy,
 		const ParryDesc& desc = ParryDesc());
+
+	/// <summary>
+	/// ジャスト回避のエフェクト ( 青白い光 + 体の光の粒 + 画面を灰色に + 敵を遅くする。世界のスローは CDodgeComponent がする )
+	/// </summary>
+	/// <param name="pPlayer">避けた方</param>
+	/// <param name="pEnemy">攻撃した方 ( nullptr で遅くしない )</param>
+	/// <param name="desc">エフェクトの設定</param>
+	void CreateJustDodgeEffect(CGameObject* pPlayer, CGameObject* pEnemy, const JustDodgeDesc& desc = JustDodgeDesc());
 
 	/// <summary>
 	/// エフェクトで使うテクスチャを読み込みリストに書く ( エフェクトを使うシーンの SetupLoad から呼ぶ )

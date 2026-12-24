@@ -13,6 +13,7 @@
 //*********************************************************
 // インクルードファイル
 //*********************************************************
+#include <algorithm>
 #include "component/component.h"
 #include "core/motion_load.h"
 
@@ -38,6 +39,7 @@ public:
 	HRESULT Init(void) override;
 	void Uninit(void) override;
 	void Update(void) override;
+	void UpdateSlow(float fRate) override;
 
 	/// <summary>
 	/// モーションの切り替え
@@ -51,6 +53,7 @@ public:
 
 	void SetLoop(bool isLoop) { m_isLoop = isLoop; }	// ループの上書き
 	void SetPause(bool isPause) { m_isPause = isPause; }	// 一時停止
+	void SetPlaySpeed(float fSpeed) { m_fPlaySpeed = (std::max)(fSpeed, 0.0f); }	// 再生の速さ ( 1 で普通、2 で2倍。別のモーションに切り替わると 1 に戻る )
 
 	/// <summary>
 	/// 今のモーションの経過フレームが範囲内か ( 攻撃判定のタイミングなど )
@@ -67,6 +70,7 @@ public:
 	bool IsFinish(void) const { return m_isFinish; }		// 最後まで再生したか
 	bool IsBlend(void) const { return m_nBlendFrame > 0; }	// ブレンド中か
 	bool IsLoop(void) const { return m_isLoop; }			// ループするか
+	float GetPlaySpeed(void) const { return m_fPlaySpeed; }	// 再生の速さ
 
 	int GetPartCount(void) const { return static_cast<int>(m_parts.size()); }	// パーツの数
 	CGameObject* GetPart(int nIdx) const;									// パーツのオブジェクト
@@ -94,6 +98,7 @@ private:
 
 	HRESULT CreateParts(void);								// パーツの生成
 	void CalcPose(std::vector<POSE>& outPose) const;		// 今のキーから姿勢を計算
+	void CalcBlendPose(std::vector<POSE>& outPose) const;	// ブレンドも入れた姿勢を計算
 	void ApplyPose(const std::vector<POSE>& pose);			// パーツへ反映
 	void AdvanceFrame(void);								// フレームを進める
 
@@ -103,6 +108,7 @@ private:
 	std::vector<POSE> m_pose;		// 今の姿勢
 	std::vector<POSE> m_blendFrom;	// ブレンド開始時の姿勢
 	std::vector<POSE> m_calcPose;	// 計算用
+	std::vector<POSE> m_slowPose;	// 時間を遅くしている間の、途中の姿勢
 
 	int m_nType;			// 今のモーション番号
 	int m_nKey;				// 今のキー番号
@@ -110,6 +116,8 @@ private:
 	int m_nFrame;			// モーション開始からの経過フレーム
 	int m_nBlendFrame;		// ブレンドにかけるフレーム数 ( 0 でブレンド無し )
 	int m_nBlendCounter;	// ブレンドの経過フレーム
+	float m_fPlaySpeed;		// 再生の速さ
+	float m_fSubFrame;		// 次のフレームまでの途中 ( 0～1。再生の速さが 1 でない時に使う )
 	bool m_isLoop;			// ループするか
 	bool m_isFinish;		// 最後まで再生したか
 	bool m_isPause;			// 一時停止中か

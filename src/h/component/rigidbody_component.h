@@ -66,6 +66,7 @@ public:
 	void Uninit(void) override;
 	void Update(void) override;
 	void PostUpdate(void) override;
+	void UpdateSlow(float fRate) override;
 	void Draw(void) override;
 
 	void SetPosition(const D3DXVECTOR3& pos);				// ˆÊ’u‚ğ’¼Ú•Ï‚¦‚é ( ƒ[ƒ‹ƒh )

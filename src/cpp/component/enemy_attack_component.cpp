@@ -188,6 +188,25 @@ void CEnemyAttackComponent::UpdateAttack(void)
 	ChangeState(STATE_WAIT);
 }
 //=========================================================
+// 今避けたらジャスト回避になるか
+//=========================================================
+bool CEnemyAttackComponent::IsJustTiming(void) const
+{
+	if (m_pTarget == nullptr || m_pTransform == nullptr || m_pMotion == nullptr) return false;
+
+	// 当たり始めるまでの残りの時間 ( 当たり始めた後はマイナス )
+	int nRemain = 0;
+	if (m_state == STATE_WARNING) nRemain = m_desc.nWarningFrame - m_nTime + m_desc.nHitStart;
+	else if (m_state == STATE_ATTACK) nRemain = m_desc.nHitStart - m_pMotion->GetFrame();
+	else return false;
+
+	if (nRemain > m_desc.nJustFrame || nRemain < -m_desc.nHitFrame) return false;
+
+	D3DXVECTOR3 diff = m_pTarget->GetWorldPos() - m_pTransform->GetWorldPos();
+	diff.y = 0.0f;
+	return D3DXVec3Length(&diff) <= m_desc.fJustRange;
+}
+//=========================================================
 // よろける
 //=========================================================
 void CEnemyAttackComponent::Stagger(const D3DXVECTOR3& fromPos)

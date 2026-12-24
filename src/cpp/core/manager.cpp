@@ -380,8 +380,11 @@ void CManager::Update(void)
 		CProfiler::CScope scope("オブジェクト更新");
 		if (isStep) m_pRenderer->Update();
 
+		// 遅くしている間は、次に動くまでの途中の見た目にする ( 何フレームかに1回しか動かなくても、なめらかに見える )
+		if (IsSlow()) CObjectManager::GetInstance()->UpdateSlow(m_fSlowStep);
+
 		// 動かさないフレームも、エフェクトと UI だけは普通の速さで動かす
-		else CObjectManager::GetInstance()->Update(CGameObject::PRIORITY_EFFECT, CGameObject::PRIORITY_MAX);
+		if (!isStep) CObjectManager::GetInstance()->Update(CGameObject::PRIORITY_EFFECT, CGameObject::PRIORITY_MAX);
 	}
 
 	// 処理時間と剛体の数を表示

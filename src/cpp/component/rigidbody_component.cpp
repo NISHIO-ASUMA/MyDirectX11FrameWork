@@ -286,6 +286,27 @@ void CRigidBodyComponent::PostUpdate(void)
 		RIGIDBODYINFO::KinematicDeltaTime);
 }
 //=========================================================
+// 時間を遅くしている間の、途中の見た目
+//=========================================================
+void CRigidBodyComponent::UpdateSlow(float fRate)
+{
+	if (m_desc.motion != MOTION_DYNAMIC || m_bodyID.IsInvalid() || m_pTransform == nullptr) return;
+
+	CPhysicsWorld* pWorld = CManager::GetInstance()->GetPhysicsWorld();
+	if (pWorld == nullptr || pWorld->GetPhysicsSystem() == nullptr) return;
+
+	JPH::BodyInterface& bodyInterface = pWorld->GetBodyInterfaceNoLock();
+	if (!bodyInterface.IsActive(m_bodyID)) return;
+
+	// 次の物理で進む分の途中に置く ( 縦は地面との当たりで変わるので、横だけ )。次の更新で本当の位置に戻る
+	const D3DXVECTOR3 velocity = JoltConverter::ToD3DX(bodyInterface.GetLinearVelocity(m_bodyID));
+	const D3DXVECTOR3 bodyPos = JoltConverter::ToD3DX(bodyInterface.GetPosition(m_bodyID));
+	D3DXVECTOR3 pos = m_pTransform->GetWorldPos();
+	pos.x = bodyPos.x + velocity.x * CPhysicsWorld::Config::FIXED_TIME_STEP * fRate;
+	pos.z = bodyPos.z + velocity.z * CPhysicsWorld::Config::FIXED_TIME_STEP * fRate;
+	m_pTransform->SetWorldPosition(pos, false);
+}
+//=========================================================
 // 位置を直接変える
 //=========================================================
 void CRigidBodyComponent::SetPosition(const D3DXVECTOR3& pos)
