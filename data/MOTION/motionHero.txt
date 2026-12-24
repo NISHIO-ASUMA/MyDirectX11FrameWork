@@ -31,124 +31,142 @@ MODEL_FILENAME = data/MODEL/hero/13_hero_legL.x	# [13]左脛
 MODEL_FILENAME = data/MODEL/hero/14_hero_footL.x	# [14]左足
 MODEL_FILENAME = data/MODEL/hero/15_hero_sword.x	# [15]剣
 
-#------------------------------------------------------------------------------
+#--------------------------------------------------------
 # キャラクター情報
-#------------------------------------------------------------------------------
+#--------------------------------------------------------
 CHARACTERSET
-	NUM_PARTS = 16					# パーツ数
+	NUM_PARTS = 16		# パーツの総数
+	MOVE = 0.000		# 移動量
+	JUMP = 0.000		# ジャンプ量
+	GRAVITY = 0.250		# 重力量
 
 	PARTSSET
-		INDEX = 0					# 腰
-		PARENT = -1					# (親)NULL
-		POS = 0.0 37.0 0.0
-		ROT = 0.0 0.0 0.0
-	END_PARTSSET
-
-	PARTSSET
-		INDEX = 1					# 胸
-		PARENT = 0					# (親)腰
-		POS = 0.0 2.5 0.0
-		ROT = 0.0 0.0 0.0
+		INDEX = 0					# 
+		PARENT = -1					# 親モデル()
+		MODEL_PART = 0				# 上半身か下半身か << 1 上半身 : 0 下半身 >>
+		POS = 0.00 37.00 0.00		# 位置
+		ROT = 0.00 0.00 0.00		# 向き
 	END_PARTSSET
 
 	PARTSSET
-		INDEX = 2					# 頭
-		PARENT = 1					# (親)胸
-		POS = 0.0 23.0 0.0
-		ROT = 0.0 0.0 0.0
+		INDEX = 1					# 
+		PARENT = 0					# 親モデル()
+		MODEL_PART = 0				# 上半身か下半身か << 1 上半身 : 0 下半身 >>
+		POS = 0.00 2.50 0.00		# 位置
+		ROT = 0.00 0.00 0.00		# 向き
 	END_PARTSSET
 
 	PARTSSET
-		INDEX = 3					# 右上腕
-		PARENT = 1					# (親)胸
-		POS = -6.0 18.5 0.0
-		ROT = 0.0 0.0 0.0
+		INDEX = 2					# 
+		PARENT = 1					# 親モデル()
+		MODEL_PART = 0				# 上半身か下半身か << 1 上半身 : 0 下半身 >>
+		POS = 0.00 23.00 0.00		# 位置
+		ROT = 0.00 0.00 0.00		# 向き
 	END_PARTSSET
 
 	PARTSSET
-		INDEX = 4					# 右前腕
-		PARENT = 3					# (親)右上腕
-		POS = -5.0 0.0 0.0
-		ROT = 0.0 0.0 0.0
+		INDEX = 3					# 
+		PARENT = 1					# 親モデル()
+		MODEL_PART = 0				# 上半身か下半身か << 1 上半身 : 0 下半身 >>
+		POS = -6.00 18.50 0.00		# 位置
+		ROT = 0.00 0.00 0.00		# 向き
 	END_PARTSSET
 
 	PARTSSET
-		INDEX = 5					# 右手
-		PARENT = 4					# (親)右前腕
-		POS = -12.0 0.0 0.0
-		ROT = 0.0 0.0 0.0
+		INDEX = 4					# 
+		PARENT = 3					# 親モデル()
+		MODEL_PART = 0				# 上半身か下半身か << 1 上半身 : 0 下半身 >>
+		POS = -5.00 0.00 0.00		# 位置
+		ROT = 0.00 0.00 0.00		# 向き
 	END_PARTSSET
 
 	PARTSSET
-		INDEX = 6					# 左上腕
-		PARENT = 1					# (親)胸
-		POS = 6.0 18.5 0.0
-		ROT = 0.0 0.0 0.0
+		INDEX = 5					# 
+		PARENT = 4					# 親モデル()
+		MODEL_PART = 0				# 上半身か下半身か << 1 上半身 : 0 下半身 >>
+		POS = -12.00 0.00 0.00		# 位置
+		ROT = 0.00 0.00 0.00		# 向き
 	END_PARTSSET
 
 	PARTSSET
-		INDEX = 7					# 左前腕
-		PARENT = 6					# (親)左上腕
-		POS = 5.0 0.0 0.0
-		ROT = 0.0 0.0 0.0
+		INDEX = 6					# 
+		PARENT = 1					# 親モデル()
+		MODEL_PART = 0				# 上半身か下半身か << 1 上半身 : 0 下半身 >>
+		POS = 6.00 18.50 0.00		# 位置
+		ROT = 0.00 0.00 0.00		# 向き
 	END_PARTSSET
 
 	PARTSSET
-		INDEX = 8					# 左手
-		PARENT = 7					# (親)左前腕
-		POS = 12.0 0.0 0.0
-		ROT = 0.0 0.0 0.0
+		INDEX = 7					# 
+		PARENT = 6					# 親モデル()
+		MODEL_PART = 0				# 上半身か下半身か << 1 上半身 : 0 下半身 >>
+		POS = 5.00 0.00 0.00		# 位置
+		ROT = 0.00 0.00 0.00		# 向き
 	END_PARTSSET
 
 	PARTSSET
-		INDEX = 9					# 右腿
-		PARENT = 0					# (親)腰
-		POS = -3.5 -3.5 0.0
-		ROT = 0.0 0.0 0.0
+		INDEX = 8					# 
+		PARENT = 7					# 親モデル()
+		MODEL_PART = 0				# 上半身か下半身か << 1 上半身 : 0 下半身 >>
+		POS = 12.00 0.00 0.00		# 位置
+		ROT = 0.00 0.00 0.00		# 向き
 	END_PARTSSET
 
 	PARTSSET
-		INDEX = 10					# 右脛
-		PARENT = 9					# (親)右腿
-		POS = 0.0 -18.0 0.0
-		ROT = 0.0 0.0 0.0
+		INDEX = 9					# 
+		PARENT = 0					# 親モデル()
+		MODEL_PART = 0				# 上半身か下半身か << 1 上半身 : 0 下半身 >>
+		POS = -3.50 -3.50 0.00		# 位置
+		ROT = 0.00 0.00 0.00		# 向き
 	END_PARTSSET
 
 	PARTSSET
-		INDEX = 11					# 右足
-		PARENT = 10					# (親)右脛
-		POS = 0.0 -12.0 0.0
-		ROT = 0.0 0.0 0.0
+		INDEX = 10					# 
+		PARENT = 9					# 親モデル()
+		MODEL_PART = 0				# 上半身か下半身か << 1 上半身 : 0 下半身 >>
+		POS = 0.00 -18.00 0.00		# 位置
+		ROT = 0.00 0.00 0.00		# 向き
 	END_PARTSSET
 
 	PARTSSET
-		INDEX = 12					# 左腿
-		PARENT = 0					# (親)腰
-		POS = 3.5 -3.5 0.0
-		ROT = 0.0 0.0 0.0
+		INDEX = 11					# 
+		PARENT = 10					# 親モデル()
+		MODEL_PART = 0				# 上半身か下半身か << 1 上半身 : 0 下半身 >>
+		POS = 0.00 -12.00 0.00		# 位置
+		ROT = 0.00 0.00 0.00		# 向き
 	END_PARTSSET
 
 	PARTSSET
-		INDEX = 13					# 左脛
-		PARENT = 12					# (親)左腿
-		POS = 0.0 -18.0 0.0
-		ROT = 0.0 0.0 0.0
+		INDEX = 12					# 
+		PARENT = 0					# 親モデル()
+		MODEL_PART = 0				# 上半身か下半身か << 1 上半身 : 0 下半身 >>
+		POS = 3.50 -3.50 0.00		# 位置
+		ROT = 0.00 0.00 0.00		# 向き
 	END_PARTSSET
 
 	PARTSSET
-		INDEX = 14					# 左足
-		PARENT = 13					# (親)左脛
-		POS = 0.0 -12.0 0.0
-		ROT = 0.0 0.0 0.0
+		INDEX = 13					# 
+		PARENT = 12					# 親モデル()
+		MODEL_PART = 0				# 上半身か下半身か << 1 上半身 : 0 下半身 >>
+		POS = 0.00 -18.00 0.00		# 位置
+		ROT = 0.00 0.00 0.00		# 向き
 	END_PARTSSET
-	
+
 	PARTSSET
-		INDEX = 15					# 剣
-		PARENT = 5					# (親)右手
-		POS = -2.1 0.0 0.0
-		ROT = 0.0 0.0 0.0
+		INDEX = 14					# 
+		PARENT = 13					# 親モデル()
+		MODEL_PART = 0				# 上半身か下半身か << 1 上半身 : 0 下半身 >>
+		POS = 0.00 -12.00 0.00		# 位置
+		ROT = 0.00 0.00 0.00		# 向き
 	END_PARTSSET
-	
+
+	PARTSSET
+		INDEX = 15					# 
+		PARENT = 5					# 親モデル()
+		MODEL_PART = 0				# 上半身か下半身か << 1 上半身 : 0 下半身 >>
+		POS = -2.10 0.00 0.00		# 位置
+		ROT = 0.00 0.00 0.00		# 向き
+	END_PARTSSET
 END_CHARACTERSET
 
 #------------------------------------------------------------------------------
