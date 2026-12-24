@@ -121,7 +121,7 @@ HRESULT CGame::Init(void)
 {
 	CreateField();
 	if (FAILED(CreatePlayer())) return E_FAIL;
-	if (FAILED(CreateEnemy())) return E_FAIL;
+	//if (FAILED(CreateEnemy())) return E_FAIL;
 
 	return S_OK;
 }
