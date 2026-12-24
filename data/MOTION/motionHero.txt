@@ -19,10 +19,10 @@ MODEL_FILENAME = data/MODEL/hero/01_hero_body.x	# [1]胸
 MODEL_FILENAME = data/MODEL/hero/02_hero_head.x	# [2]頭
 MODEL_FILENAME = data/MODEL/hero/03_hero_shoulderR.x	# [3]右上腕
 MODEL_FILENAME = data/MODEL/hero/04_hero_armR.x	# [4]右前腕
-MODEL_FILENAME = data/MODEL/hero/05_hero_handR.x	# [5]右手
+MODEL_FILENAME = data/MODEL/hero/05_hero_handR_fix.x	# [5]右手
 MODEL_FILENAME = data/MODEL/hero/06_hero_shoulderL.x	# [6]左上腕
 MODEL_FILENAME = data/MODEL/hero/07_hero_armL.x	# [7]左前腕
-MODEL_FILENAME = data/MODEL/hero/08_hero_handL.x	# [8]左手
+MODEL_FILENAME = data/MODEL/hero/08_hero_handL_fix.x	# [8]左手
 MODEL_FILENAME = data/MODEL/hero/09_hero_thighR.x	# [9]右腿
 MODEL_FILENAME = data/MODEL/hero/10_hero_legR.x	# [10]右脛
 MODEL_FILENAME = data/MODEL/hero/11_hero_footR.x	# [11]右足
@@ -145,7 +145,7 @@ CHARACTERSET
 	PARTSSET
 		INDEX = 15					# 剣
 		PARENT = 5					# (親)右手
-		POS = -3.0 0.0 0.0
+		POS = -2.1 0.0 0.0
 		ROT = 0.0 0.0 0.0
 	END_PARTSSET
 	
